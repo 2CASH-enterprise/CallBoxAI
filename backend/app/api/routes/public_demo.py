@@ -53,14 +53,50 @@ def get_public_target_info(slug: str, db: Session = Depends(get_db)):
     ce qui est nécessaire pour personnaliser l'accueil ("Votre réceptionniste
     IA est prêt, [Nom de l'hôtel]").
     """
-    from app.models.prospecting_campaign import ProspectingTarget, ProspectingCampaign
+    from app.models.prospecting_campaign import ProspectingTarget, ProspectingCampaign, advance_target_status
 
     target = db.query(ProspectingTarget).filter(ProspectingTarget.demo_page_slug == slug).first()
     if not target or not target.demo_agent_id:
         raise HTTPException(status_code=404, detail="Cette page de démo n'existe pas ou n'est plus disponible.")
 
+    # Signal de suivi (section prospection) : visiter la page confirme à la
+    # fois le clic depuis l'email ET la visite — une seule requête, jamais
+    # de recul si un statut plus avancé existe déjà (advance_target_status).
+    if advance_target_status(target, "page_visited"):
+        db.commit()
+
     campaign = db.query(ProspectingCampaign).filter(ProspectingCampaign.id == target.campaign_id).first()
     return PublicTargetInfo(company_name=target.company_name, sector=campaign.sector if campaign else "")
+
+
+@router.get("/track/open/{target_id}")
+def track_email_opened(target_id: str, db: Session = Depends(get_db)):
+    """
+    Pixel de suivi invisible (1x1, section prospection) — embarqué dans le
+    HTML de l'email, déclenché quand le client mail charge les images.
+    Signal approximatif par nature (beaucoup de clients bloquent les images
+    par défaut) : une absence de déclenchement ne prouve jamais que l'email
+    n'a pas été lu. Résilience (section 29) : cette route ne doit JAMAIS
+    échouer visiblement — l'image transparente est renvoyée même si le
+    suivi lui-même échoue en coulisses.
+    """
+    import uuid as uuid_module
+    from fastapi.responses import Response
+
+    TRANSPARENT_PIXEL = bytes.fromhex(
+        "47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b"
+    )
+
+    try:
+        from app.models.prospecting_campaign import ProspectingTarget, advance_target_status
+
+        target = db.query(ProspectingTarget).filter(ProspectingTarget.id == uuid_module.UUID(target_id)).first()
+        if target and advance_target_status(target, "opened"):
+            db.commit()
+    except Exception:
+        logger.exception("Échec du suivi d'ouverture d'email pour la cible %s", target_id)
+
+    return Response(content=TRANSPARENT_PIXEL, media_type="image/gif")
 
 
 @router.post("/demo-call", response_model=DemoCallResult)
@@ -83,6 +119,7 @@ def request_demo_call(payload: DemoCallRequest, db: Session = Depends(get_db)):
     # prospection) si un slug est transmis, sinon l'agent générique de la
     # landing page (comportement existant, inchangé).
     retell_agent_id = settings.demo_agent_retell_id
+    target = None
     if payload.target_slug:
         from app.models.prospecting_campaign import ProspectingTarget
         from app.models.agent import Agent
@@ -109,6 +146,12 @@ def request_demo_call(payload: DemoCallRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=502, detail="Échec du déclenchement de l'appel, réessayez dans un instant.")
 
     db.add(DemoCallLog(phone_number=phone))
+
+    if target:
+        from app.models.prospecting_campaign import advance_target_status
+
+        advance_target_status(target, "called")
+
     db.commit()
 
     return DemoCallResult(success=True, message="Vous allez recevoir un appel dans quelques instants !")

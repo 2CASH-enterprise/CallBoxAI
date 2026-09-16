@@ -549,7 +549,8 @@ def send_email(
     from app.core.prospecting_email_html import build_html_email
 
     demo_url = f"{settings.frontend_base_url.rstrip('/')}/demo/{target.demo_page_slug}"
-    html_body = build_html_email(target.company_name, target.email_body, demo_url)
+    pixel_url = f"{settings.public_base_url.rstrip('/')}/public/track/open/{target.id}"
+    html_body = build_html_email(target.company_name, target.email_body, demo_url, pixel_url=pixel_url)
 
     provider = MockEmailProvider(host=settings.smtp_host, port=settings.smtp_port, from_email=settings.smtp_from_email)
     try:

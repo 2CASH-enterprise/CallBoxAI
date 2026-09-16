@@ -33,6 +33,20 @@ TARGET_STATUSES = [
 ]
 
 
+def advance_target_status(target: "ProspectingTarget", new_status: str) -> bool:
+    """
+    Fait avancer le statut d'une cible, JAMAIS reculer (section suivi) — un
+    email rouvert après un appel déjà passé ne doit jamais faire revenir le
+    statut en arrière. Retourne True si le statut a effectivement changé.
+    """
+    if new_status not in TARGET_STATUSES:
+        return False
+    if TARGET_STATUSES.index(new_status) <= TARGET_STATUSES.index(target.status):
+        return False
+    target.status = new_status
+    return True
+
+
 class ProspectingTarget(Base):
     __tablename__ = "prospecting_targets"
 

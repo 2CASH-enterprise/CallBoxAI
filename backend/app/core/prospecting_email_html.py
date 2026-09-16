@@ -17,15 +17,19 @@ MUTED = "#64687A"
 LINE = "#E1E3DC"
 
 
-def build_html_email(company_name: str, plain_body: str, demo_url: str) -> str:
+def build_html_email(company_name: str, plain_body: str, demo_url: str, pixel_url: str | None = None) -> str:
     """
     `plain_body` est converti tel quel en paragraphes HTML (un <p> par
     saut de ligne double) — reflète fidèlement ce que le Super Admin a
     relu/édité, pas un contenu généré séparément qui pourrait diverger.
+    `pixel_url`, si fourni, intègre le pixel de suivi d'ouverture (section
+    suivi) juste avant la fermeture du corps — invisible, sans incidence
+    sur la mise en page.
     """
     escaped_company = html.escape(company_name)
     paragraphs = [html.escape(p).replace("\n", "<br>") for p in plain_body.split("\n\n") if p.strip()]
     body_html = "".join(f'<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:{NAVY};">{p}</p>' for p in paragraphs)
+    pixel_html = f'<img src="{pixel_url}" width="1" height="1" alt="" style="display:none;">' if pixel_url else ""
 
     return f"""\
 <!DOCTYPE html>
@@ -83,5 +87,6 @@ def build_html_email(company_name: str, plain_body: str, demo_url: str) -> str:
       </td>
     </tr>
   </table>
+  {pixel_html}
 </body>
 </html>"""
