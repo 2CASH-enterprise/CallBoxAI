@@ -370,6 +370,21 @@ function EmailSection({
   const [preparing, setPreparing] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [targetEmail, setTargetEmail] = useState(target.email || "");
+  const [savingEmail, setSavingEmail] = useState(false);
+
+  async function handleSaveTargetEmail() {
+    setSavingEmail(true);
+    setError(null);
+    try {
+      await api.updateProspectingTarget(campaignId, target.id, { email: targetEmail.trim() });
+      onUpdate();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Échec de l'enregistrement de l'adresse.");
+    } finally {
+      setSavingEmail(false);
+    }
+  }
 
   async function handlePrepare() {
     setPreparing(true);
@@ -417,12 +432,14 @@ function EmailSection({
       <div className={styles.verificationBox} style={{ marginTop: 12 }}>
         <p className={styles.verificationHint}>Aucun email préparé pour l&apos;instant.</p>
         {!target.email && (
-          <p className={styles.errorNote} style={{ marginBottom: 8 }}>
-            Aucune adresse email connue pour cette cible — vous pourrez préparer le contenu, mais pas l&apos;envoyer
-            tant qu&apos;une adresse n&apos;est pas ajoutée.
-          </p>
+          <EmailAddressField
+            value={targetEmail}
+            onChange={setTargetEmail}
+            onSave={handleSaveTargetEmail}
+            saving={savingEmail}
+          />
         )}
-        <button className="btn btn-primary" onClick={handlePrepare} disabled={preparing}>
+        <button className="btn btn-primary" onClick={handlePrepare} disabled={preparing} style={{ marginTop: 8 }}>
           {preparing ? "Préparation…" : "Préparer l'email"}
         </button>
         {error && <p className={styles.errorNote}>{error}</p>}
@@ -436,6 +453,14 @@ function EmailSection({
         Email de prospection — relisez avant l&apos;envoi. Statut :{" "}
         {target.status === "sent" ? "déjà envoyé" : "prêt, pas encore envoyé"}.
       </p>
+      {!target.email && (
+        <EmailAddressField
+          value={targetEmail}
+          onChange={setTargetEmail}
+          onSave={handleSaveTargetEmail}
+          saving={savingEmail}
+        />
+      )}
       <input
         value={subject}
         onChange={(e) => setSubject(e.target.value)}
@@ -452,6 +477,41 @@ function EmailSection({
         </button>
         <button className="btn btn-primary" onClick={handleSend} disabled={sending || !target.email || target.status === "sent"}>
           {sending ? "Envoi…" : target.status === "sent" ? "Déjà envoyé" : "Envoyer"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function EmailAddressField({
+  value,
+  onChange,
+  onSave,
+  saving,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onSave: () => void;
+  saving: boolean;
+}) {
+  return (
+    <div style={{ marginBottom: 10, padding: 10, background: "var(--color-bg)", borderRadius: "var(--radius-sm)" }}>
+      <p className={styles.errorNote} style={{ marginBottom: 6 }}>
+        Aucune adresse email connue pour cette cible — ajoutez-en une pour pouvoir envoyer.
+      </p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <input
+          type="email"
+          placeholder="contact@hotel.fr"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          style={{
+            flex: 1, border: "1px solid var(--color-line)", borderRadius: "var(--radius-sm)",
+            padding: "7px 10px", fontSize: 13,
+          }}
+        />
+        <button className="btn btn-ghost" onClick={onSave} disabled={saving || !value.trim()}>
+          {saving ? "…" : "Enregistrer"}
         </button>
       </div>
     </div>
