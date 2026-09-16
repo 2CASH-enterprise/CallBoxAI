@@ -341,3 +341,100 @@ def analyze_all_targets(campaign_id: uuid.UUID, db: Session = Depends(get_db), _
             failed += 1
 
     return BulkAnalyzeResult(analyzed=analyzed, failed=failed, details=details)
+
+
+# ---------- Étape 3/N : création automatique de l'agent de démo ----------
+
+DEMO_ORGANIZATION_NAME = "CallBoxAI — Démonstrations prospection"
+
+
+def _get_or_create_demo_organization(db: Session):
+    """
+    Organisation "maison" unique qui héberge tous les agents de démo, quelle
+    que soit la campagne ou le secteur — jamais un client réel, jamais
+    facturée, jamais visible autrement que par ce chantier interne.
+    """
+    from app.models.organization import Organization
+
+    organization = db.query(Organization).filter(Organization.name == DEMO_ORGANIZATION_NAME).first()
+    if not organization:
+        organization = Organization(name=DEMO_ORGANIZATION_NAME, country="FR")
+        db.add(organization)
+        db.commit()
+        db.refresh(organization)
+    return organization
+
+
+class DemoAgentCreate(BaseModel):
+    """
+    Champs du modèle d'agent choisi pour la campagne (envoyés par le
+    frontend, qui détient déjà AGENT_TEMPLATES — le backend ne connaît
+    aucun contenu de prompt, il ne fait que le personnaliser par cible).
+    """
+    name: str
+    objective: str | None = None
+    language: str = "fr"
+    system_prompt: str
+    category: str = "generique"
+    source_template: str | None = None
+    pms_enabled: bool = False
+    kyc_enabled: bool = False
+    whatsapp_enabled: bool = False
+    meeting_booking_enabled: bool = False
+    ticketing_enabled: bool = False
+
+
+@router.post("/{campaign_id}/targets/{target_id}/create-agent", response_model=TargetOut)
+def create_demo_agent(
+    campaign_id: uuid.UUID,
+    target_id: uuid.UUID,
+    payload: DemoAgentCreate,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_super_admin),
+):
+    """
+    Crée l'agent de démo personnalisé pour cette cible précise — le prompt
+    de base (choisi pour la campagne) est complété par les informations
+    extraites de son site (analyse automatique ou saisie manuelle). AUCUN
+    numéro dédié : l'agent est appelé via le mécanisme partagé de la
+    landing page (POST /public-demo/demo-call), un seul numéro pour toutes
+    les cibles, quelle que soit la campagne (décision validée avec
+    l'utilisateur pour éviter le coût d'un numéro par cible).
+    """
+    target = db.query(ProspectingTarget).filter(
+        ProspectingTarget.id == target_id, ProspectingTarget.campaign_id == campaign_id
+    ).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Cible introuvable pour cette campagne")
+    if not target.extracted_info:
+        raise HTTPException(status_code=400, detail="Aucune fiche disponible pour cette cible — analysez-la ou remplissez-la manuellement d'abord.")
+
+    personalized_prompt = (
+        f"{payload.system_prompt}\n\n"
+        f"Informations propres à {target.company_name}, à utiliser en priorité pour répondre aux questions "
+        f"(issues de l'analyse de son site web) :\n{target.extracted_info}"
+    )
+
+    from app.api.routes.agents import AgentCreate, _create_agent_for_organization
+
+    demo_org = _get_or_create_demo_organization(db)
+    agent_payload = AgentCreate(
+        name=f"Démo — {target.company_name}",
+        objective=payload.objective,
+        language=payload.language,
+        system_prompt=personalized_prompt,
+        category=payload.category,
+        source_template=payload.source_template,
+        pms_enabled=payload.pms_enabled,
+        kyc_enabled=payload.kyc_enabled,
+        whatsapp_enabled=payload.whatsapp_enabled,
+        meeting_booking_enabled=payload.meeting_booking_enabled,
+        ticketing_enabled=payload.ticketing_enabled,
+    )
+    agent = _create_agent_for_organization(db, demo_org.id, agent_payload)
+
+    target.demo_agent_id = agent.id
+    target.status = "agent_created"
+    db.commit()
+    db.refresh(target)
+    return target
