@@ -462,3 +462,99 @@ def create_demo_agent(
     db.commit()
     db.refresh(target)
     return target
+
+
+# ---------- Étape 5/N : préparation et envoi de l'email de prospection ----------
+
+class EmailPrepareRequest(BaseModel):
+    """Objet et corps optionnels, pour laisser le Super Admin surcharger le modèle par défaut avant génération."""
+    subject: str | None = None
+    body: str | None = None
+
+
+def _default_email_content(target: ProspectingTarget) -> tuple[str, str]:
+    from app.core.config import settings
+
+    demo_url = f"{settings.frontend_base_url.rstrip('/')}/demo/{target.demo_page_slug}"
+    subject = f"Votre réceptionniste IA est prêt — {target.company_name}"
+    body = (
+        f"Bonjour,\n\n"
+        f"Nous avons préparé le réceptionniste IA de {target.company_name}, déjà connecté aux informations "
+        f"pratiques de votre établissement.\n\n"
+        f"Testez-le vous-même, comme si vous étiez un client :\n{demo_url}\n\n"
+        f"Vous pouvez lui demander par exemple : \"Avez-vous une chambre pour deux personnes vendredi ?\", "
+        f"\"À quelle heure commence le petit-déjeuner ?\", ou \"Acceptez-vous les chiens ?\"\n\n"
+        f"Nous restons à votre disposition si vous souhaitez l'activer gratuitement sur vos vrais appels "
+        f"pendant quelques jours.\n\n"
+        f"Cordialement,\nL'équipe CallBoxAI"
+    )
+    return subject, body
+
+
+@router.post("/{campaign_id}/targets/{target_id}/prepare-email", response_model=TargetOut)
+def prepare_email(
+    campaign_id: uuid.UUID,
+    target_id: uuid.UUID,
+    payload: EmailPrepareRequest,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_super_admin),
+):
+    """
+    Génère le contenu de l'email à partir d'un modèle par défaut (jamais
+    envoyé automatiquement) — le Super Admin peut le relire et le corriger
+    avant d'utiliser le bouton d'envoi séparé (section prospection,
+    vérification humaine à chaque étape sensible).
+    """
+    target = db.query(ProspectingTarget).filter(
+        ProspectingTarget.id == target_id, ProspectingTarget.campaign_id == campaign_id
+    ).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Cible introuvable pour cette campagne")
+    if not target.demo_agent_id or not target.demo_page_slug:
+        raise HTTPException(status_code=400, detail="Créez d'abord l'agent de démo pour cette cible.")
+
+    default_subject, default_body = _default_email_content(target)
+    target.email_subject = payload.subject or default_subject
+    target.email_body = payload.body or default_body
+    target.status = "email_prepared"
+    db.commit()
+    db.refresh(target)
+    return target
+
+
+@router.post("/{campaign_id}/targets/{target_id}/send-email", response_model=TargetOut)
+def send_email(
+    campaign_id: uuid.UUID,
+    target_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_super_admin),
+):
+    """
+    Envoi RÉEL de l'email — jamais déclenché automatiquement, toujours un
+    geste explicite (bouton dédié par cible, décision validée avec
+    l'utilisateur). Nécessite une adresse email connue pour la cible.
+    """
+    target = db.query(ProspectingTarget).filter(
+        ProspectingTarget.id == target_id, ProspectingTarget.campaign_id == campaign_id
+    ).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Cible introuvable pour cette campagne")
+    if not target.email:
+        raise HTTPException(status_code=400, detail="Aucune adresse email connue pour cette cible.")
+    if not target.email_subject or not target.email_body:
+        raise HTTPException(status_code=400, detail="Préparez d'abord le contenu de l'email pour cette cible.")
+
+    from app.core.config import settings
+    from app.providers.email.mock import MockEmailProvider
+
+    provider = MockEmailProvider(host=settings.smtp_host, port=settings.smtp_port, from_email=settings.smtp_from_email)
+    try:
+        provider.send(to_email=target.email, subject=target.email_subject, body=target.email_body)
+    except Exception as exc:
+        logger.exception("Échec de l'envoi de l'email de prospection pour la cible %s", target.id)
+        raise HTTPException(status_code=502, detail=f"Échec de l'envoi — {exc}")
+
+    target.status = "sent"
+    db.commit()
+    db.refresh(target)
+    return target
