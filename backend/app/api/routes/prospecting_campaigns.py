@@ -546,10 +546,14 @@ def send_email(
 
     from app.core.config import settings
     from app.providers.email.mock import MockEmailProvider
+    from app.core.prospecting_email_html import build_html_email
+
+    demo_url = f"{settings.frontend_base_url.rstrip('/')}/demo/{target.demo_page_slug}"
+    html_body = build_html_email(target.company_name, target.email_body, demo_url)
 
     provider = MockEmailProvider(host=settings.smtp_host, port=settings.smtp_port, from_email=settings.smtp_from_email)
     try:
-        provider.send(to_email=target.email, subject=target.email_subject, body=target.email_body)
+        provider.send(to_email=target.email, subject=target.email_subject, body=target.email_body, html_body=html_body)
     except Exception as exc:
         logger.exception("Échec de l'envoi de l'email de prospection pour la cible %s", target.id)
         raise HTTPException(status_code=502, detail=f"Échec de l'envoi — {exc}")
