@@ -76,3 +76,8 @@
   width: 100%; font-size: 12.5px; font-family: var(--font-mono); border: 1px solid var(--color-line);
   border-radius: var(--radius-sm); padding: 10px; resize: vertical;
 }
+
+.errorNote {
+  font-size: 12px; color: var(--color-red); background: var(--color-red-soft);
+  padding: 8px 10px; border-radius: var(--radius-sm); margin-top: 8px;
+}

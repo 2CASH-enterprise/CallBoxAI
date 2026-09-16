@@ -281,11 +281,15 @@ export default function ProspectingPage() {
 function TargetVerification({ target, onSave }: { target: ProspectingTarget; onSave: (text: string) => void }) {
   const [text, setText] = useState(target.extracted_info || "");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSave() {
     setSaving(true);
+    setError(null);
     try {
       await onSave(text);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Échec de l'enregistrement — réessayez.");
     } finally {
       setSaving(false);
     }
@@ -297,6 +301,7 @@ function TargetVerification({ target, onSave }: { target: ProspectingTarget; onS
         Vérification humaine — relisez et corrigez avant de passer à l&apos;étape suivante.
       </p>
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} />
+      {error && <p className={styles.errorNote}>{error}</p>}
       <button className="btn btn-primary" onClick={handleSave} disabled={saving} style={{ marginTop: 8 }}>
         {saving ? "Enregistrement…" : "Enregistrer la correction"}
       </button>
