@@ -65,10 +65,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (loading) return;
     const isPublic = PUBLIC_PATHS.includes(pathname || "") || (pathname || "").startsWith("/demo/");
+    // Seules /login et /register renvoient un utilisateur déjà connecté vers
+    // son dashboard — une page de démo publique (prospection) ou la
+    // politique de confidentialité doivent rester visibles telles quelles,
+    // même consultées depuis un navigateur où un Super Admin est connecté.
+    const isAuthRedirectPage = pathname === "/login" || pathname === "/register";
     if (!user && !isPublic) {
       router.replace("/login");
     }
-    if (user && isPublic) {
+    if (user && isAuthRedirectPage) {
       router.replace("/dashboard");
     }
   }, [user, loading, pathname, router]);
