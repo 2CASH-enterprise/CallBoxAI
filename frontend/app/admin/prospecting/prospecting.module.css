@@ -81,3 +81,8 @@
   font-size: 12px; color: var(--color-red); background: var(--color-red-soft);
   padding: 8px 10px; border-radius: var(--radius-sm); margin-top: 8px;
 }
+
+.agentCreatedBadge {
+  font-size: 11px; color: var(--color-signal); font-family: var(--font-mono);
+  display: flex; align-items: center;
+}

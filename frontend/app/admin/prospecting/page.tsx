@@ -42,6 +42,8 @@ export default function ProspectingPage() {
   const [importSummary, setImportSummary] = useState<string | null>(null);
   const [analyzingAll, setAnalyzingAll] = useState(false);
   const [analyzingTargetId, setAnalyzingTargetId] = useState<string | null>(null);
+  const [creatingAgentTargetId, setCreatingAgentTargetId] = useState<string | null>(null);
+  const [creatingAgentError, setCreatingAgentError] = useState<string | null>(null);
   const [expandedTargetId, setExpandedTargetId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -111,6 +113,37 @@ export default function ProspectingPage() {
     }
   }
 
+  async function handleCreateAgent(targetId: string) {
+    if (!selectedCampaign) return;
+    const template = AGENT_TEMPLATES.find((t) => t.key === selectedCampaign.agent_template_key);
+    if (!template) {
+      setCreatingAgentError(`Modèle "${selectedCampaign.agent_template_key}" introuvable.`);
+      return;
+    }
+    setCreatingAgentTargetId(targetId);
+    setCreatingAgentError(null);
+    try {
+      await api.createDemoAgent(selectedCampaign.id, targetId, {
+        name: template.fields.name,
+        objective: template.fields.objective,
+        language: template.fields.language,
+        system_prompt: template.fields.system_prompt,
+        category: template.fields.category,
+        source_template: selectedCampaign.agent_template_key,
+        pms_enabled: template.fields.pms_enabled,
+        kyc_enabled: template.fields.kyc_enabled,
+        whatsapp_enabled: template.fields.whatsapp_enabled,
+        meeting_booking_enabled: template.fields.meeting_booking_enabled,
+        ticketing_enabled: template.fields.ticketing_enabled,
+      });
+      refreshTargets();
+    } catch (err) {
+      setCreatingAgentError(err instanceof Error ? err.message : "Échec de la création de l'agent.");
+    } finally {
+      setCreatingAgentTargetId(null);
+    }
+  }
+
   async function handleAnalyzeAll() {
     if (!selectedCampaign) return;
     setAnalyzingAll(true);
@@ -158,6 +191,7 @@ export default function ProspectingPage() {
           </button>
         </div>
         {importSummary && <p className={styles.summaryNote}>{importSummary}</p>}
+        {creatingAgentError && <p className={styles.errorNote}>{creatingAgentError}</p>}
         <p className={styles.hint}>
           Colonnes attendues : <code>nom</code> (obligatoire), <code>adresse</code>, <code>telephone</code>, <code>site_internet</code>,{" "}
           <code>email</code>, <code>contact_name</code> — reconnaît aussi directement les en-têtes de l&apos;export Atout France.
@@ -201,6 +235,16 @@ export default function ProspectingPage() {
                       <button className={styles.smallAction} onClick={() => setExpandedTargetId(expandedTargetId === t.id ? null : t.id)}>
                         {expandedTargetId === t.id ? "Fermer" : t.extracted_info ? "Voir la fiche" : "Remplir manuellement"}
                       </button>
+                      {t.extracted_info && !t.demo_agent_id && (
+                        <button
+                          className={styles.smallAction}
+                          onClick={() => handleCreateAgent(t.id)}
+                          disabled={creatingAgentTargetId === t.id}
+                        >
+                          {creatingAgentTargetId === t.id ? "Création…" : "Créer l'agent de démo"}
+                        </button>
+                      )}
+                      {t.demo_agent_id && <span className={styles.agentCreatedBadge}>Agent créé</span>}
                     </td>
                   </tr>
                   {expandedTargetId === t.id && (

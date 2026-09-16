@@ -678,6 +678,19 @@ export const api = {
     request<{ analyzed: number; failed: number; details: Array<{ target_id: string; company_name: string; success: boolean; message: string }> }>(
       `/admin/prospecting-campaigns/${campaignId}/analyze-all`, { method: "POST" }
     ),
+  createDemoAgent: (
+    campaignId: string,
+    targetId: string,
+    data: {
+      name: string; objective?: string; language?: string; system_prompt: string; category?: string;
+      source_template?: string; pms_enabled?: boolean; kyc_enabled?: boolean; whatsapp_enabled?: boolean;
+      meeting_booking_enabled?: boolean; ticketing_enabled?: boolean;
+    }
+  ) =>
+    request<ProspectingTarget>(`/admin/prospecting-campaigns/${campaignId}/targets/${targetId}/create-agent`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
 
   listAgentTeams: (organizationId: string) => request<AgentTeam[]>("/agent-teams", { organizationId }),
   createAgentTeam: (organizationId: string, name: string) =>
