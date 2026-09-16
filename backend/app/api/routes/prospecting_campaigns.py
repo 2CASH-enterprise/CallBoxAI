@@ -384,6 +384,29 @@ class DemoAgentCreate(BaseModel):
     ticketing_enabled: bool = False
 
 
+def _generate_unique_slug(db: Session, company_name: str) -> str:
+    """
+    Slug lisible pour l'URL de la page de démo publique (ex. "hotel-du-parc")
+    — un court suffixe aléatoire est ajouté pour éviter toute collision entre
+    deux établissements au nom proche, sans jamais faire échouer la création
+    de l'agent pour ce motif.
+    """
+    import re as re_module
+    import unicodedata
+    import secrets
+
+    normalized = unicodedata.normalize("NFKD", company_name).encode("ascii", "ignore").decode("ascii")
+    base_slug = re_module.sub(r"[^a-z0-9]+", "-", normalized.lower()).strip("-")[:50] or "hotel"
+
+    for _ in range(5):
+        candidate = f"{base_slug}-{secrets.token_hex(3)}"
+        exists = db.query(ProspectingTarget).filter(ProspectingTarget.demo_page_slug == candidate).first()
+        if not exists:
+            return candidate
+    # Filet de sécurité improbable (section 29) : toujours retourner quelque chose plutôt que planter.
+    return f"{base_slug}-{secrets.token_hex(6)}"
+
+
 @router.post("/{campaign_id}/targets/{target_id}/create-agent", response_model=TargetOut)
 def create_demo_agent(
     campaign_id: uuid.UUID,
@@ -434,6 +457,7 @@ def create_demo_agent(
     agent = _create_agent_for_organization(db, demo_org.id, agent_payload)
 
     target.demo_agent_id = agent.id
+    target.demo_page_slug = _generate_unique_slug(db, target.company_name)
     target.status = "agent_created"
     db.commit()
     db.refresh(target)

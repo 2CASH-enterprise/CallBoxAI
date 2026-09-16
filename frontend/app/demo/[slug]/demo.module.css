@@ -1,0 +1,94 @@
+.wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--color-bg);
+}
+.card {
+  max-width: 480px;
+  width: 100%;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-line);
+  padding: 40px 32px;
+  text-align: center;
+}
+.badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--color-signal);
+  background: var(--color-signal-soft);
+  padding: 4px 12px;
+  border-radius: 20px;
+  margin-bottom: 16px;
+}
+.title {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+}
+.subtitle {
+  font-size: 14px;
+  color: var(--color-muted);
+  margin-bottom: 28px;
+}
+.phoneRow {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.phoneRow input {
+  flex: 1;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 15px;
+}
+.resultMessage {
+  font-size: 13.5px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 16px;
+}
+.resultSuccess { background: var(--color-signal-soft); color: var(--color-signal); }
+.resultError { background: var(--color-red-soft); color: var(--color-red); }
+
+.suggestions {
+  text-align: left;
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-line);
+}
+.suggestionsTitle {
+  font-size: 12px;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  color: var(--color-muted);
+  margin-bottom: 10px;
+}
+.suggestions ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.suggestions li {
+  font-size: 13.5px;
+  color: var(--color-ink);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.suggestions li:last-child { border-bottom: none; }
+.suggestions li::before { content: "\201C"; color: var(--color-muted); margin-right: 4px; }
+.suggestions li::after { content: "\201D"; color: var(--color-muted); }
+
+.notFound {
+  text-align: center;
+  color: var(--color-muted);
+  font-size: 14px;
+}

@@ -10,7 +10,7 @@ const PUBLIC_PATHS = ["/", "/login", "/register", "/politique-confidentialite"];
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { loading } = useAuth();
-  const isPublic = PUBLIC_PATHS.includes(pathname || "");
+  const isPublic = PUBLIC_PATHS.includes(pathname || "") || (pathname || "").startsWith("/demo/");
 
   if (isPublic) {
     return <>{children}</>;

@@ -28,6 +28,7 @@ DAILY_LIMIT_PER_PHONE = 1
 
 class DemoCallRequest(BaseModel):
     phone_number: str
+    target_slug: str | None = None  # section prospection : cible l'agent précis de cette cible, sinon l'agent générique
 
 
 class DemoCallResult(BaseModel):
@@ -35,8 +36,31 @@ class DemoCallResult(BaseModel):
     message: str
 
 
+class PublicTargetInfo(BaseModel):
+    company_name: str
+    sector: str
+
+
 def _clean_phone(raw: str) -> str:
     return re.sub(r"[\s\-.()]", "", raw.strip())
+
+
+@router.get("/demo/{slug}", response_model=PublicTargetInfo)
+def get_public_target_info(slug: str, db: Session = Depends(get_db)):
+    """
+    Informations affichées sur la page de démo personnalisée d'une cible
+    (outil interne de prospection) — jamais de donnée sensible, seulement
+    ce qui est nécessaire pour personnaliser l'accueil ("Votre réceptionniste
+    IA est prêt, [Nom de l'hôtel]").
+    """
+    from app.models.prospecting_campaign import ProspectingTarget, ProspectingCampaign
+
+    target = db.query(ProspectingTarget).filter(ProspectingTarget.demo_page_slug == slug).first()
+    if not target or not target.demo_agent_id:
+        raise HTTPException(status_code=404, detail="Cette page de démo n'existe pas ou n'est plus disponible.")
+
+    campaign = db.query(ProspectingCampaign).filter(ProspectingCampaign.id == target.campaign_id).first()
+    return PublicTargetInfo(company_name=target.company_name, sector=campaign.sector if campaign else "")
 
 
 @router.post("/demo-call", response_model=DemoCallResult)
@@ -55,14 +79,30 @@ def request_demo_call(payload: DemoCallRequest, db: Session = Depends(get_db)):
             detail="Ce numéro a déjà testé la démo aujourd'hui — réessayez demain, ou contactez-nous directement.",
         )
 
-    if not settings.demo_agent_retell_id or not settings.demo_from_number:
-        logger.warning("Appel de démo demandé mais DEMO_AGENT_RETELL_ID/DEMO_FROM_NUMBER non configurés")
+    # Résout l'agent Retell à appeler : celui de la cible précise (section
+    # prospection) si un slug est transmis, sinon l'agent générique de la
+    # landing page (comportement existant, inchangé).
+    retell_agent_id = settings.demo_agent_retell_id
+    if payload.target_slug:
+        from app.models.prospecting_campaign import ProspectingTarget
+        from app.models.agent import Agent
+
+        target = db.query(ProspectingTarget).filter(ProspectingTarget.demo_page_slug == payload.target_slug).first()
+        if not target or not target.demo_agent_id:
+            raise HTTPException(status_code=404, detail="Cette page de démo n'existe pas ou n'est plus disponible.")
+        agent = db.query(Agent).filter(Agent.id == target.demo_agent_id).first()
+        if not agent or not agent.retell_agent_id:
+            raise HTTPException(status_code=503, detail="L'agent de démo de cet établissement n'est pas encore prêt.")
+        retell_agent_id = agent.retell_agent_id
+
+    if not retell_agent_id or not settings.demo_from_number:
+        logger.warning("Appel de démo demandé mais aucun agent Retell/DEMO_FROM_NUMBER disponible")
         raise HTTPException(status_code=503, detail="La démo n'est pas disponible pour le moment, réessayez plus tard.")
 
     try:
         from app.providers.voice.retell_provider import RetellProvider
 
-        provider = RetellProvider(api_key=settings.retell_api_key, agent_id=settings.demo_agent_retell_id)
+        provider = RetellProvider(api_key=settings.retell_api_key, agent_id=retell_agent_id)
         provider.create_phone_call(to_number=phone, from_number=settings.demo_from_number)
     except Exception:
         logger.exception("Échec du déclenchement de l'appel de démo pour %s", phone)

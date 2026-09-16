@@ -64,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // vrai contrôle d'accès reste toujours fait côté backend (section 24).
   useEffect(() => {
     if (loading) return;
-    const isPublic = PUBLIC_PATHS.includes(pathname || "");
+    const isPublic = PUBLIC_PATHS.includes(pathname || "") || (pathname || "").startsWith("/demo/");
     if (!user && !isPublic) {
       router.replace("/login");
     }
