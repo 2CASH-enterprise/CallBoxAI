@@ -124,7 +124,10 @@ export default function ProspectingPage() {
   }
 
   async function handleSaveEdit(target: ProspectingTarget, extractedInfo: string) {
-    await api.updateProspectingTarget(selectedCampaign!.id, target.id, { extracted_info: extractedInfo });
+    await api.updateProspectingTarget(selectedCampaign!.id, target.id, {
+      extracted_info: extractedInfo,
+      status: target.status === "imported" ? "analyzed" : undefined,
+    });
     refreshTargets();
   }
 
@@ -195,11 +198,9 @@ export default function ProspectingPage() {
                       >
                         {analyzingTargetId === t.id ? "…" : "Analyser"}
                       </button>
-                      {t.extracted_info && (
-                        <button className={styles.smallAction} onClick={() => setExpandedTargetId(expandedTargetId === t.id ? null : t.id)}>
-                          {expandedTargetId === t.id ? "Fermer" : "Voir la fiche"}
-                        </button>
-                      )}
+                      <button className={styles.smallAction} onClick={() => setExpandedTargetId(expandedTargetId === t.id ? null : t.id)}>
+                        {expandedTargetId === t.id ? "Fermer" : t.extracted_info ? "Voir la fiche" : "Remplir manuellement"}
+                      </button>
                     </td>
                   </tr>
                   {expandedTargetId === t.id && (
