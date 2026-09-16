@@ -693,6 +693,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify(data),
     }),
+  prepareProspectingEmail: (campaignId: string, targetId: string, data: { subject?: string; body?: string } = {}) =>
+    request<ProspectingTarget>(`/admin/prospecting-campaigns/${campaignId}/targets/${targetId}/prepare-email`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  sendProspectingEmail: (campaignId: string, targetId: string) =>
+    request<ProspectingTarget>(`/admin/prospecting-campaigns/${campaignId}/targets/${targetId}/send-email`, { method: "POST" }),
 
   listAgentTeams: (organizationId: string) => request<AgentTeam[]>("/agent-teams", { organizationId }),
   createAgentTeam: (organizationId: string, name: string) =>

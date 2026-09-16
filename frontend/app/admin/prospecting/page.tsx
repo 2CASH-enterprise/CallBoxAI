@@ -251,6 +251,9 @@ export default function ProspectingPage() {
                     <tr>
                       <td colSpan={4}>
                         <TargetVerification target={t} onSave={(text) => handleSaveEdit(t, text)} />
+                        {t.demo_agent_id && (
+                          <EmailSection campaignId={selectedCampaign.id} target={t} onUpdate={refreshTargets} />
+                        )}
                       </td>
                     </tr>
                   )}
@@ -349,6 +352,108 @@ function TargetVerification({ target, onSave }: { target: ProspectingTarget; onS
       <button className="btn btn-primary" onClick={handleSave} disabled={saving} style={{ marginTop: 8 }}>
         {saving ? "Enregistrement…" : "Enregistrer la correction"}
       </button>
+    </div>
+  );
+}
+
+function EmailSection({
+  campaignId,
+  target,
+  onUpdate,
+}: {
+  campaignId: string;
+  target: ProspectingTarget;
+  onUpdate: () => void;
+}) {
+  const [subject, setSubject] = useState(target.email_subject || "");
+  const [body, setBody] = useState(target.email_body || "");
+  const [preparing, setPreparing] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handlePrepare() {
+    setPreparing(true);
+    setError(null);
+    try {
+      const updated = await api.prepareProspectingEmail(campaignId, target.id);
+      setSubject(updated.email_subject || "");
+      setBody(updated.email_body || "");
+      onUpdate();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Échec de la préparation de l'email.");
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  async function handleSaveEdits() {
+    setPreparing(true);
+    setError(null);
+    try {
+      await api.prepareProspectingEmail(campaignId, target.id, { subject, body });
+      onUpdate();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Échec de l'enregistrement.");
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  async function handleSend() {
+    setSending(true);
+    setError(null);
+    try {
+      await api.sendProspectingEmail(campaignId, target.id);
+      onUpdate();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Échec de l'envoi de l'email.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (!target.email_subject) {
+    return (
+      <div className={styles.verificationBox} style={{ marginTop: 12 }}>
+        <p className={styles.verificationHint}>Aucun email préparé pour l&apos;instant.</p>
+        {!target.email && (
+          <p className={styles.errorNote} style={{ marginBottom: 8 }}>
+            Aucune adresse email connue pour cette cible — vous pourrez préparer le contenu, mais pas l&apos;envoyer
+            tant qu&apos;une adresse n&apos;est pas ajoutée.
+          </p>
+        )}
+        <button className="btn btn-primary" onClick={handlePrepare} disabled={preparing}>
+          {preparing ? "Préparation…" : "Préparer l'email"}
+        </button>
+        {error && <p className={styles.errorNote}>{error}</p>}
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.verificationBox} style={{ marginTop: 12 }}>
+      <p className={styles.verificationHint}>
+        Email de prospection — relisez avant l&apos;envoi. Statut :{" "}
+        {target.status === "sent" ? "déjà envoyé" : "prêt, pas encore envoyé"}.
+      </p>
+      <input
+        value={subject}
+        onChange={(e) => setSubject(e.target.value)}
+        style={{
+          width: "100%", marginBottom: 8, border: "1px solid var(--color-line)",
+          borderRadius: "var(--radius-sm)", padding: "8px 10px", fontSize: 13,
+        }}
+      />
+      <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={8} />
+      {error && <p className={styles.errorNote}>{error}</p>}
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <button className="btn btn-ghost" onClick={handleSaveEdits} disabled={preparing}>
+          {preparing ? "Enregistrement…" : "Enregistrer les modifications"}
+        </button>
+        <button className="btn btn-primary" onClick={handleSend} disabled={sending || !target.email || target.status === "sent"}>
+          {sending ? "Envoi…" : target.status === "sent" ? "Déjà envoyé" : "Envoyer"}
+        </button>
+      </div>
     </div>
   );
 }
