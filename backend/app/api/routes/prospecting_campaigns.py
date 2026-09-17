@@ -598,7 +598,7 @@ def send_email(
     pixel_url = f"{settings.public_base_url.rstrip('/')}/public/track/open/{target.id}"
     html_body = build_html_email(target.company_name, target.email_body, demo_url, pixel_url=pixel_url)
 
-    provider = MockEmailProvider(host=settings.smtp_host, port=settings.smtp_port, from_email=settings.smtp_from_email)
+    provider = MockEmailProvider(host=settings.smtp_host, port=settings.smtp_port, from_email=settings.smtp_from_email, username=settings.smtp_username or None, password=settings.smtp_password or None)
     try:
         provider.send(to_email=target.email, subject=target.email_subject, body=target.email_body, html_body=html_body)
     except Exception as exc:

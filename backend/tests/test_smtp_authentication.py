@@ -1,0 +1,60 @@
+"""
+Tests du support de l'authentification SMTP (identifiant/mot de passe) —
+nécessaire pour utiliser un vrai service email, contrairement à Mailhog qui
+n'en demande pas.
+"""
+from unittest.mock import patch, MagicMock
+
+
+def test_send_without_credentials_never_calls_login_or_starttls():
+    """Comportement historique (Mailhog) strictement préservé : jamais d'authentification sans identifiant."""
+    from app.providers.email.mock import MockEmailProvider
+
+    provider = MockEmailProvider(host="mailhog", port=1025, from_email="test@callboxai.local")
+
+    with patch("smtplib.SMTP") as MockSMTP:
+        mock_smtp_instance = MagicMock()
+        MockSMTP.return_value.__enter__.return_value = mock_smtp_instance
+
+        provider.send(to_email="dest@example.com", subject="Test", body="Corps du message")
+
+    mock_smtp_instance.starttls.assert_not_called()
+    mock_smtp_instance.login.assert_not_called()
+    mock_smtp_instance.send_message.assert_called_once()
+
+
+def test_send_with_credentials_uses_starttls_and_login():
+    from app.providers.email.mock import MockEmailProvider
+
+    provider = MockEmailProvider(
+        host="smtp.exemple.fr", port=587, from_email="contact@callbox-ai.com",
+        username="contact@callbox-ai.com", password="mot_de_passe_secret",
+    )
+
+    with patch("smtplib.SMTP") as MockSMTP:
+        mock_smtp_instance = MagicMock()
+        MockSMTP.return_value.__enter__.return_value = mock_smtp_instance
+
+        provider.send(to_email="dest@example.com", subject="Test", body="Corps du message")
+
+    mock_smtp_instance.starttls.assert_called_once()
+    mock_smtp_instance.login.assert_called_once_with("contact@callbox-ai.com", "mot_de_passe_secret")
+
+
+def test_use_tls_can_be_forced_off_even_with_credentials():
+    """Échappatoire explicite (use_tls=False), utile pour un service interne sans TLS malgré des identifiants."""
+    from app.providers.email.mock import MockEmailProvider
+
+    provider = MockEmailProvider(
+        host="smtp.interne.local", port=25, from_email="test@callboxai.local",
+        username="user", password="pass", use_tls=False,
+    )
+
+    with patch("smtplib.SMTP") as MockSMTP:
+        mock_smtp_instance = MagicMock()
+        MockSMTP.return_value.__enter__.return_value = mock_smtp_instance
+
+        provider.send(to_email="dest@example.com", subject="Test", body="Corps")
+
+    mock_smtp_instance.starttls.assert_not_called()
+    mock_smtp_instance.login.assert_called_once()  # l'authentification, elle, reste indépendante du TLS

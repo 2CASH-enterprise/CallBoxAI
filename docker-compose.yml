@@ -77,6 +77,14 @@ services:
       # l'introduction de l'outil interne de prospection.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      # Même bug récurrent que ANTHROPIC_API_KEY/MISTRAL_API_KEY plus haut :
+      # jamais transmises non plus, découvert en ajoutant le support d'un
+      # vrai service SMTP (authentification) pour la prospection.
+      SMTP_HOST: ${SMTP_HOST:-mailhog}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-reservations@callboxai.local}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-}
       # Même bug que PUBLIC_BASE_URL à l'origine : oublié à l'introduction
       # de l'appel de démo public (section 1), corrigé directement cette fois.

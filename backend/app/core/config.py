@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     smtp_host: str = "mailhog"
     smtp_port: int = 1025
     smtp_from_email: str = "reservations@callboxai.local"
+    smtp_username: str = ""
+    smtp_password: str = ""
 
     # Appel de démo public depuis la landing page (section 1) : agent_id
     # Retell de l'agent "CallBoxAI Démo" (créé et provisionné une fois via
