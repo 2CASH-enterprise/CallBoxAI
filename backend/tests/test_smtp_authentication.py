@@ -122,3 +122,38 @@ def test_send_forces_ipv4_resolution_and_restores_it_after():
 
     # La résolution est bien restaurée à l'état d'origine après l'envoi
     assert socket.getaddrinfo is original_getaddrinfo
+
+
+def test_send_with_from_name_uses_display_name_format():
+    from app.providers.email.mock import MockEmailProvider
+
+    provider = MockEmailProvider(
+        host="mailhog", port=1025, from_email="contact@agenc-ai.com", from_name="CallBoxAI",
+    )
+
+    with patch("smtplib.SMTP") as MockSMTP:
+        mock_smtp_instance = MagicMock()
+        MockSMTP.return_value.__enter__.return_value = mock_smtp_instance
+        sent_message = {}
+        mock_smtp_instance.send_message.side_effect = lambda msg: sent_message.update({"msg": msg})
+
+        provider.send(to_email="dest@example.com", subject="Test", body="Corps")
+
+    assert "CallBoxAI" in str(sent_message["msg"]["From"])
+    assert "contact@agenc-ai.com" in str(sent_message["msg"]["From"])
+
+
+def test_send_without_from_name_uses_plain_email():
+    from app.providers.email.mock import MockEmailProvider
+
+    provider = MockEmailProvider(host="mailhog", port=1025, from_email="contact@agenc-ai.com")
+
+    with patch("smtplib.SMTP") as MockSMTP:
+        mock_smtp_instance = MagicMock()
+        MockSMTP.return_value.__enter__.return_value = mock_smtp_instance
+        sent_message = {}
+        mock_smtp_instance.send_message.side_effect = lambda msg: sent_message.update({"msg": msg})
+
+        provider.send(to_email="dest@example.com", subject="Test", body="Corps")
+
+    assert str(sent_message["msg"]["From"]) == "contact@agenc-ai.com"

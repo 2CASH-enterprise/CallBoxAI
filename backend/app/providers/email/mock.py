@@ -50,6 +50,7 @@ class MockEmailProvider(EmailProvider):
         host: str = "mailhog",
         port: int = 1025,
         from_email: str = "reservations@callboxai.local",
+        from_name: str | None = None,
         username: str | None = None,
         password: str | None = None,
         use_tls: bool | None = None,
@@ -57,6 +58,7 @@ class MockEmailProvider(EmailProvider):
         self._host = host
         self._port = port
         self._from_email = from_email
+        self._from_name = from_name
         self._username = username
         self._password = password
         # Par défaut : chiffré dès qu'un identifiant est fourni (tout vrai
@@ -65,8 +67,13 @@ class MockEmailProvider(EmailProvider):
         self._use_tls = use_tls if use_tls is not None else bool(username)
 
     def send(self, to_email: str, subject: str, body: str, html_body: str | None = None) -> None:
+        from email.headerregistry import Address
+
         message = EmailMessage()
-        message["From"] = self._from_email
+        if self._from_name:
+            message["From"] = Address(display_name=self._from_name, addr_spec=self._from_email)
+        else:
+            message["From"] = self._from_email
         message["To"] = to_email
         message["Subject"] = subject
         message.set_content(body)

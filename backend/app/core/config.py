@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     smtp_host: str = "mailhog"
     smtp_port: int = 1025
     smtp_from_email: str = "reservations@callboxai.local"
+    smtp_from_name: str = "CallBoxAI"
     smtp_username: str = ""
     smtp_password: str = ""
 

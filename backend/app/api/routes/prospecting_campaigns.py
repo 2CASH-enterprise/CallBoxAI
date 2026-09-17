@@ -522,7 +522,7 @@ def _default_email_content(target: ProspectingTarget) -> tuple[str, str]:
     from app.core.config import settings
 
     demo_url = f"{settings.frontend_base_url.rstrip('/')}/demo/{target.demo_page_slug}"
-    subject = f"Votre réceptionniste IA est prêt — {target.company_name}"
+    subject = f"🎙️ {target.company_name}, votre nouveau réceptionniste ne dort jamais"
     body = (
         f"Bonjour,\n\n"
         f"Nous avons préparé le réceptionniste IA de {target.company_name}, déjà connecté aux informations "
@@ -598,7 +598,7 @@ def send_email(
     pixel_url = f"{settings.public_base_url.rstrip('/')}/public/track/open/{target.id}"
     html_body = build_html_email(target.company_name, target.email_body, demo_url, pixel_url=pixel_url)
 
-    provider = MockEmailProvider(host=settings.smtp_host, port=settings.smtp_port, from_email=settings.smtp_from_email, username=settings.smtp_username or None, password=settings.smtp_password or None)
+    provider = MockEmailProvider(host=settings.smtp_host, port=settings.smtp_port, from_email=settings.smtp_from_email, from_name=settings.smtp_from_name or None, username=settings.smtp_username or None, password=settings.smtp_password or None)
     try:
         provider.send(to_email=target.email, subject=target.email_subject, body=target.email_body, html_body=html_body)
     except Exception as exc:

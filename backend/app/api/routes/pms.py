@@ -85,7 +85,7 @@ def _send_confirmation_email(email: str, appointment: Appointment, db: Session) 
         organization = db.query(Organization).filter(Organization.id == appointment.organization_id).first()
         hotel_name = organization.name if organization else "Votre hôtel"
 
-        provider = MockEmailProvider(host=settings.smtp_host, port=settings.smtp_port, from_email=settings.smtp_from_email, username=settings.smtp_username or None, password=settings.smtp_password or None)
+        provider = MockEmailProvider(host=settings.smtp_host, port=settings.smtp_port, from_email=settings.smtp_from_email, from_name=settings.smtp_from_name or None, username=settings.smtp_username or None, password=settings.smtp_password or None)
         nights = (appointment.check_out_at - appointment.scheduled_at).days
 
         text_body = reservation_confirmation_text(
