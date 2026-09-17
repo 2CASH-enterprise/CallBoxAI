@@ -3,15 +3,9 @@ import { ArrowRight } from "lucide-react";
 import { DemoCallWidget } from "@/components/DemoCallWidget";
 import { CallWaveIllustration } from "@/components/CallWaveIllustration";
 import { DashboardPreview } from "@/components/DashboardPreview";
+import { AvatarUseCases } from "@/components/AvatarUseCases";
 import styles from "./landing.module.css";
 
-const USE_CASES = [
-  { title: "Hôtellerie", text: "Réservations en direct, modification, annulation, confirmation par email et SMS — 24h/24, dans la langue du client." },
-  { title: "Service client", text: "Répond aux demandes de niveau 1, transfère à un humain quand c'est nécessaire, jamais l'inverse." },
-  { title: "Prospection commerciale", text: "Qualifie vos prospects, prend rendez-vous, relance automatiquement jusqu'à conversion." },
-  { title: "Télésecrétariat", text: "Décroche au nom de votre entreprise, prend un message clair, transfère au bon service." },
-  { title: "Opérateurs télécom", text: "Qualifie, envoie le lien de vérification d'identité du partenaire, relance jusqu'à activation." },
-];
 
 const FEATURES = [
   { title: "Multilingue automatique", text: "Détection et bascule entre 55 langues, sans configuration par appel." },
@@ -132,14 +126,7 @@ export default function LandingPage() {
           <p className={styles.sectionKicker}>Cas d'usage</p>
           <h2 className={styles.sectionTitle}>Un métier, un agent déjà pensé pour lui</h2>
         </div>
-        <div className={styles.useCaseList}>
-          {USE_CASES.map((uc) => (
-            <div key={uc.title} className={styles.useCase}>
-              <div className={styles.useCaseTitle}>{uc.title}</div>
-              <div className={styles.useCaseText}>{uc.text}</div>
-            </div>
-          ))}
-        </div>
+        <AvatarUseCases />
       </section>
 
       <section className={styles.section}>

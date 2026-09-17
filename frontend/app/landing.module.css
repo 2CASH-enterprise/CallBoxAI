@@ -55,15 +55,15 @@
   margin-bottom: 28px;
 }
 .h1 {
-  font-family: var(--font-display);
+  font-family: var(--font-serif);
   font-size: clamp(42px, 6vw, 72px);
-  font-weight: 700;
-  line-height: 1.02;
-  letter-spacing: -0.035em;
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
   margin: 0 0 28px 0;
   color: var(--color-navy);
 }
-.h1 .accent { color: var(--color-signal); display: block; }
+.h1 .accent { color: var(--color-signal); display: block; font-weight: 500; }
 .subhead {
   font-size: 18px;
   line-height: 1.6;
@@ -189,26 +189,6 @@
 .stepTitle { font-family: var(--font-display); font-size: 18px; font-weight: 600; margin-bottom: 8px; letter-spacing: -0.01em; }
 .stepText { color: var(--color-muted); font-size: 14px; line-height: 1.6; }
 
-/* ---------- Use cases ---------- */
-.useCaseList { display: flex; flex-direction: column; }
-.useCase {
-  display: flex;
-  align-items: baseline;
-  gap: 28px;
-  padding: 26px 0;
-  border-top: 1px solid var(--color-line);
-}
-.useCase:last-child { border-bottom: 1px solid var(--color-line); }
-.useCaseTitle {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 18px;
-  width: 220px;
-  flex-shrink: 0;
-  letter-spacing: -0.01em;
-}
-.useCaseText { color: var(--color-muted); font-size: 14.5px; line-height: 1.6; flex: 1; }
-
 /* ---------- Features ---------- */
 .featureGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 40px 48px; }
 .featureTitle {
@@ -261,6 +241,7 @@
 
 @media (max-width: 860px) {
   .header { padding: 18px 24px; }
+  .headerCta { white-space: nowrap; padding: 9px 14px; font-size: 12.5px; }
   .hero { padding: 48px 24px 40px; }
   .previewWrap { padding: 0 24px 64px; }
   .availabilitySection { grid-template-columns: 1fr; padding: 0 24px 64px; text-align: center; }
@@ -270,8 +251,10 @@
   .step { border-right: none; border-bottom: 1px solid var(--color-line); padding: 24px 0; }
   .step:last-child { border-bottom: none; }
   .featureGrid { grid-template-columns: 1fr; }
-  .useCase { flex-direction: column; gap: 8px; }
-  .useCaseTitle { width: auto; }
   .finalCta { margin-left: 16px; margin-right: 16px; padding: 56px 24px; }
   .footer { flex-direction: column; gap: 8px; padding: 24px; }
+}
+
+@media (max-width: 400px) {
+  .headerLink { display: none; }
 }

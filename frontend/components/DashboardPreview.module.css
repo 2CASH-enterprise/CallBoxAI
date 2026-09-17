@@ -21,12 +21,28 @@
   color: var(--color-muted);
   margin-left: 10px;
 }
+.frameTabs { display: flex; gap: 5px; margin-left: auto; }
+.frameTabDot {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--color-line);
+  transition: background 0.4s ease, transform 0.4s ease;
+}
+.frameTabDotActive { background: var(--color-signal); transform: scale(1.4); }
 
 .frameBody {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 14px;
   padding: 20px;
+  min-height: 128px;
+  animation: fadeIn 0.5s ease;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frameBody { animation: none; }
+  .frameTabDot { transition: none; }
 }
 
 .card {
@@ -52,3 +68,30 @@
 @media (max-width: 640px) {
   .frameBody { grid-template-columns: 1fr; }
 }
+
+.callRow {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+.callTopic { font-family: var(--font-display); font-weight: 600; font-size: 12.5px; margin-bottom: 2px; }
+.callMeta { font-family: var(--font-mono); font-size: 10.5px; color: var(--color-muted); }
+.callTag {
+  font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em;
+  padding: 4px 9px; border-radius: 20px; white-space: nowrap;
+}
+
+.statCard {
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.statValue { font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: -0.01em; }
+.statLabel { font-size: 11.5px; color: var(--color-muted); }

@@ -29,6 +29,7 @@
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-serif: 'Fraunces', Georgia, serif;
 
   --radius-sm: 8px;
   --radius-md: 12px;

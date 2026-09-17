@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
+import { CookieBanner } from "./CookieBanner";
 import { useAuth } from "@/lib/AuthContext";
 
 const PUBLIC_PATHS = ["/", "/login", "/register", "/politique-confidentialite"];
@@ -13,7 +14,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isPublic = PUBLIC_PATHS.includes(pathname || "") || (pathname || "").startsWith("/demo/");
 
   if (isPublic) {
-    return <>{children}</>;
+    return (
+      <>
+        {children}
+        <CookieBanner />
+      </>
+    );
   }
 
   if (loading) {
