@@ -194,6 +194,28 @@ export interface ProspectingImportSummary {
   total_in_campaign: number;
 }
 
+export interface NewsletterArticle {
+  id: string;
+  title: string;
+  content: string;
+  cta_text: string;
+  cta_url: string | null;
+  status: string;
+  sent_at: string | null;
+  recipients_count: string | null;
+  created_at: string;
+}
+
+export interface NewsletterSubscriber {
+  id: string;
+  email: string;
+  first_name: string | null;
+  source: string | null;
+  subscribed_at: string;
+  unsubscribed_at: string | null;
+  is_active: boolean;
+}
+
 export interface Ticket {
   id: string;
   organization_id: string;
@@ -704,6 +726,25 @@ export const api = {
     request<{ deleted: boolean; targets_deleted: number }>(`/admin/prospecting-campaigns/${campaignId}`, { method: "DELETE" }),
   deleteProspectingTarget: (campaignId: string, targetId: string) =>
     request<{ deleted: boolean }>(`/admin/prospecting-campaigns/${campaignId}/targets/${targetId}`, { method: "DELETE" }),
+
+  listNewsletterArticles: () => request<NewsletterArticle[]>("/admin/newsletter/articles"),
+  createNewsletterArticle: (data: { title: string; content: string; cta_text?: string; cta_url?: string }) =>
+    request<NewsletterArticle>("/admin/newsletter/articles", { method: "POST", body: JSON.stringify(data) }),
+  updateNewsletterArticle: (articleId: string, data: Partial<{ title: string; content: string; cta_text: string; cta_url: string }>) =>
+    request<NewsletterArticle>(`/admin/newsletter/articles/${articleId}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteNewsletterArticle: (articleId: string) =>
+    request<{ deleted: boolean }>(`/admin/newsletter/articles/${articleId}`, { method: "DELETE" }),
+  sendNewsletterArticle: (articleId: string) =>
+    request<{ sent: number; failed: number }>(`/admin/newsletter/articles/${articleId}/send`, { method: "POST" }),
+  listNewsletterSubscribers: () => request<NewsletterSubscriber[]>("/admin/newsletter/subscribers"),
+  createNewsletterSubscriber: (data: { email: string; first_name?: string }) =>
+    request<NewsletterSubscriber>("/admin/newsletter/subscribers", { method: "POST", body: JSON.stringify(data) }),
+  deleteNewsletterSubscriber: (subscriberId: string) =>
+    request<{ deleted: boolean }>(`/admin/newsletter/subscribers/${subscriberId}`, { method: "DELETE" }),
+  importNewsletterSubscribersFromProspecting: () =>
+    request<{ added: number; already_present: number; skipped_no_email: number }>(
+      "/admin/newsletter/subscribers/import-from-prospecting", { method: "POST" }
+    ),
 
   listAgentTeams: (organizationId: string) => request<AgentTeam[]>("/agent-teams", { organizationId }),
   createAgentTeam: (organizationId: string, name: string) =>
