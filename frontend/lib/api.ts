@@ -700,6 +700,10 @@ export const api = {
     }),
   sendProspectingEmail: (campaignId: string, targetId: string) =>
     request<ProspectingTarget>(`/admin/prospecting-campaigns/${campaignId}/targets/${targetId}/send-email`, { method: "POST" }),
+  deleteProspectingCampaign: (campaignId: string) =>
+    request<{ deleted: boolean; targets_deleted: number }>(`/admin/prospecting-campaigns/${campaignId}`, { method: "DELETE" }),
+  deleteProspectingTarget: (campaignId: string, targetId: string) =>
+    request<{ deleted: boolean }>(`/admin/prospecting-campaigns/${campaignId}/targets/${targetId}`, { method: "DELETE" }),
 
   listAgentTeams: (organizationId: string) => request<AgentTeam[]>("/agent-teams", { organizationId }),
   createAgentTeam: (organizationId: string, name: string) =>

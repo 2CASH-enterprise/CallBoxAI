@@ -563,3 +563,41 @@ def send_email(
     db.commit()
     db.refresh(target)
     return target
+
+
+# ---------- Nettoyage : suppression de campagne / cible ----------
+
+@router.delete("/{campaign_id}")
+def delete_campaign(campaign_id: uuid.UUID, db: Session = Depends(get_db), _admin: User = Depends(require_super_admin)):
+    """
+    Supprime une campagne et toutes ses cibles (utile pour nettoyer des
+    lots de test avant un vrai lancement). Les agents de démo déjà créés
+    restent en base (organisation maison dédiée) — jamais supprimés
+    automatiquement, pour ne jamais risquer de casser un appel de démo en
+    cours ou déjà partagé avec un prospect.
+    """
+    campaign = db.query(ProspectingCampaign).filter(ProspectingCampaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campagne introuvable")
+
+    targets_count = db.query(ProspectingTarget).filter(ProspectingTarget.campaign_id == campaign_id).count()
+    db.query(ProspectingTarget).filter(ProspectingTarget.campaign_id == campaign_id).delete()
+    db.delete(campaign)
+    db.commit()
+    return {"deleted": True, "targets_deleted": targets_count}
+
+
+@router.delete("/{campaign_id}/targets/{target_id}")
+def delete_target(
+    campaign_id: uuid.UUID, target_id: uuid.UUID, db: Session = Depends(get_db), _admin: User = Depends(require_super_admin)
+):
+    """Supprime une seule cible (ex. un doublon d'import), sans toucher au reste de la campagne."""
+    target = db.query(ProspectingTarget).filter(
+        ProspectingTarget.id == target_id, ProspectingTarget.campaign_id == campaign_id
+    ).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Cible introuvable pour cette campagne")
+
+    db.delete(target)
+    db.commit()
+    return {"deleted": True}

@@ -72,6 +72,17 @@ export default function ProspectingPage() {
     api.listProspectingTargets(selectedCampaign.id).then(setTargets);
   }
 
+  async function handleDeleteCampaign(e: React.MouseEvent, campaign: ProspectingCampaign) {
+    e.stopPropagation();
+    const confirmed = window.confirm(
+      `Supprimer définitivement la campagne "${campaign.name}" et ses ${campaign.targets_count} cible(s) ? ` +
+      `Les agents de démo déjà créés resteront en base. Cette action est irréversible.`
+    );
+    if (!confirmed) return;
+    await api.deleteProspectingCampaign(campaign.id);
+    loadCampaigns();
+  }
+
   async function handleCreateCampaign(e: React.FormEvent) {
     e.preventDefault();
     setCreating(true);
@@ -154,6 +165,14 @@ export default function ProspectingPage() {
     } finally {
       setAnalyzingAll(false);
     }
+  }
+
+  async function handleDeleteTarget(target: ProspectingTarget) {
+    if (!selectedCampaign) return;
+    const confirmed = window.confirm(`Supprimer définitivement "${target.company_name}" de cette campagne ? Cette action est irréversible.`);
+    if (!confirmed) return;
+    await api.deleteProspectingTarget(selectedCampaign.id, target.id);
+    refreshTargets();
   }
 
   async function handleSaveEdit(target: ProspectingTarget, extractedInfo: string) {
@@ -245,6 +264,9 @@ export default function ProspectingPage() {
                         </button>
                       )}
                       {t.demo_agent_id && <span className={styles.agentCreatedBadge}>Agent créé</span>}
+                      <button className={styles.smallAction} onClick={() => handleDeleteTarget(t)}>
+                        Supprimer
+                      </button>
                     </td>
                   </tr>
                   {expandedTargetId === t.id && (
@@ -302,13 +324,14 @@ export default function ProspectingPage() {
             <th>Secteur</th>
             <th>Cibles</th>
             <th>Créée le</th>
+            <th></th>
           </tr>
         </thead>
         <tbody>
           {loadingCampaigns ? (
-            <><SkeletonRow columns={4} /><SkeletonRow columns={4} /></>
+            <><SkeletonRow columns={5} /><SkeletonRow columns={5} /></>
           ) : campaigns.length === 0 ? (
-            <tr><td colSpan={4} className={styles.emptyState}>Aucune campagne pour l&apos;instant.</td></tr>
+            <tr><td colSpan={5} className={styles.emptyState}>Aucune campagne pour l&apos;instant.</td></tr>
           ) : (
             campaigns.map((c) => (
               <tr key={c.id} className={styles.clickableRow} onClick={() => openCampaign(c)}>
@@ -316,6 +339,11 @@ export default function ProspectingPage() {
                 <td><span className={styles.sectorTag}>{c.sector}</span></td>
                 <td>{c.targets_count}</td>
                 <td className={styles.muted}>{new Date(c.created_at).toLocaleDateString("fr-FR")}</td>
+                <td>
+                  <button className={styles.smallAction} onClick={(e) => handleDeleteCampaign(e, c)}>
+                    Supprimer
+                  </button>
+                </td>
               </tr>
             ))
           )}
