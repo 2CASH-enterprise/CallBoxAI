@@ -345,6 +345,43 @@ def _build_do_not_call_tool(public_base_url: str) -> dict:
     }
 
 
+def _build_knowledge_gap_tool(public_base_url: str) -> dict:
+    """
+    Intelligence assistée (section 10/42) : l'agent signale EN DIRECT,
+    pendant l'appel, toute question à laquelle il n'a pas su répondre faute
+    d'information dans sa base de connaissances — plutôt que de deviner
+    après coup en analysant la transcription (peu fiable), c'est l'agent
+    lui-même, au moment où il constate son incertitude, qui le fait savoir.
+    Jamais un apprentissage automatique : le client consulte ensuite ces
+    questions pour enrichir sa base lui-même, à son rythme.
+    """
+    base = public_base_url.rstrip("/")
+    return {
+        "type": "custom",
+        "name": "flag_knowledge_gap",
+        "description": (
+            "Utilise cet outil DÈS que l'interlocuteur pose une question précise à laquelle tu ne peux pas "
+            "répondre car l'information ne figure pas dans ta base de connaissances. Continue ensuite "
+            "normalement la conversation (propose de transférer si nécessaire, ou de le rappeler une fois "
+            "l'information disponible) — n'invente jamais de réponse."
+        ),
+        "url": f"{base}/webhooks/retell/tools/flag-knowledge-gap",
+        "method": "POST",
+        "speak_after_execution": False,
+        "args_at_root": False,
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "question": {
+                    "type": "string",
+                    "description": "La question posée par l'interlocuteur, reformulée clairement et brièvement.",
+                },
+            },
+            "required": ["question"],
+        },
+    }
+
+
 class RetellProvider(VoiceProvider):
     def __init__(self, api_key: str, agent_id: str):
         self._agent_id = agent_id
@@ -551,6 +588,10 @@ class RetellProvider(VoiceProvider):
             # pas seulement certaines catégories d'agents.
             tools.append(_build_recording_consent_tool(public_base_url))
             tools.append(_build_do_not_call_tool(public_base_url))
+            # Inconditionnel également (section 10/42) : utile à n'importe
+            # quel agent, pas seulement ceux avec une base de connaissances
+            # déjà riche — c'est justement quand elle est incomplète que ça compte.
+            tools.append(_build_knowledge_gap_tool(public_base_url))
         tools = tools or None
 
         webhook_url = f"{public_base_url.rstrip('/')}/webhooks/retell" if public_base_url else None

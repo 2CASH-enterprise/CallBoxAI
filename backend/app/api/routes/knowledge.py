@@ -273,3 +273,75 @@ def update_organization_sources(
         facebook_subscription_status=facebook_subscription_status,
         facebook_leads_campaign_id=organization.facebook_leads_campaign_id,
     )
+
+
+# ---------- Questions sans réponse (intelligence assistée, section 10/42) ----------
+
+class KnowledgeGapOut(BaseModel):
+    id: uuid.UUID
+    agent_id: uuid.UUID | None
+    call_id: uuid.UUID | None
+    question: str
+    resolved: bool
+    resolved_at: datetime | None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+@router.get("/gaps", response_model=list[KnowledgeGapOut])
+def list_knowledge_gaps(
+    resolved: bool | None = None,
+    db: Session = Depends(get_db),
+    organization_id: uuid.UUID = Depends(require_organization_access),
+):
+    """
+    Questions sans réponse signalées par les agents (section 10/42) —
+    intelligence assistée : le client consulte cette liste pour savoir quoi
+    ajouter à sa base de connaissances, jamais un apprentissage automatique.
+    """
+    from app.models.knowledge_gap import KnowledgeGap
+
+    query = db.query(KnowledgeGap).filter(KnowledgeGap.organization_id == organization_id)
+    if resolved is not None:
+        query = query.filter(KnowledgeGap.resolved == resolved)
+    return query.order_by(KnowledgeGap.created_at.desc()).all()
+
+
+@router.post("/gaps/{gap_id}/resolve", response_model=KnowledgeGapOut)
+def resolve_knowledge_gap(
+    gap_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    organization_id: uuid.UUID = Depends(require_organization_access),
+):
+    """Marque une question comme traitée — une fois l'information ajoutée à la base de connaissances."""
+    from app.models.knowledge_gap import KnowledgeGap
+
+    gap = db.query(KnowledgeGap).filter(KnowledgeGap.id == gap_id, KnowledgeGap.organization_id == organization_id).first()
+    if not gap:
+        raise HTTPException(status_code=404, detail="Question introuvable pour cette organisation")
+
+    gap.resolved = True
+    gap.resolved_at = datetime.utcnow()
+    db.commit()
+    db.refresh(gap)
+    return gap
+
+
+@router.delete("/gaps/{gap_id}")
+def delete_knowledge_gap(
+    gap_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    organization_id: uuid.UUID = Depends(require_organization_access),
+):
+    """Supprime une question (ex. non pertinente, doublon)."""
+    from app.models.knowledge_gap import KnowledgeGap
+
+    gap = db.query(KnowledgeGap).filter(KnowledgeGap.id == gap_id, KnowledgeGap.organization_id == organization_id).first()
+    if not gap:
+        raise HTTPException(status_code=404, detail="Question introuvable pour cette organisation")
+
+    db.delete(gap)
+    db.commit()
+    return {"deleted": True}

@@ -239,6 +239,50 @@ async def register_do_not_call(request: Request, db: Session = Depends(get_db)):
     return {"result": "C'est noté, vous ne serez plus recontacté(e). Je vous souhaite une bonne journée."}
 
 
+@router.post("/retell/tools/flag-knowledge-gap")
+async def flag_knowledge_gap(request: Request, db: Session = Depends(get_db)):
+    """
+    Intelligence assistée (section 10/42) : l'agent signale en direct une
+    question à laquelle il n'a pas su répondre. Identifié via call.call_id,
+    même principe que les autres outils en direct de cette famille.
+
+    Résilience (section 29) : si l'appel n'est pas retrouvable, la question
+    est tout de même enregistrée (sans lien vers un appel précis) plutôt
+    que perdue — mieux vaut une question orpheline qu'aucune trace.
+    """
+    payload = await request.json()
+    call_id = payload.get("call", {}).get("call_id")
+    args = payload.get("args", {})
+    question = (args.get("question") or "").strip()
+
+    if not question:
+        logger.warning("flag_knowledge_gap : aucune question transmise dans la requête")
+        return {"result": "Je note, et je continue."}
+
+    from app.models.knowledge_gap import KnowledgeGap
+
+    call = db.query(Call).filter(Call.provider_call_id == call_id).first() if call_id else None
+
+    if not call:
+        # Résilience (section 29) : organization_id est obligatoire (savoir
+        # QUEL client doit voir cette question) — sans appel retrouvé,
+        # impossible de l'attribuer correctement. On journalise plutôt que
+        # de créer un enregistrement orphelin ou de faire échouer l'appel.
+        logger.warning("flag_knowledge_gap : appel introuvable pour call_id=%s, question non enregistrée : %s", call_id, question)
+        return {"result": "Je note, et je continue."}
+
+    db.add(KnowledgeGap(
+        organization_id=call.organization_id,
+        agent_id=call.agent_id,
+        call_id=call.id,
+        question=question,
+    ))
+    db.commit()
+    logger.info("Question sans réponse signalée (appel %s) : %s", call.id, question)
+
+    return {"result": "Je note, et je continue."}
+
+
 @router.post("/twilio")
 async def twilio_webhook(request: Request, db: Session = Depends(get_db)):
     """

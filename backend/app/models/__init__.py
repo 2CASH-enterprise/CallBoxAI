@@ -24,6 +24,7 @@ from app.models.data_subject_request import DataSubjectRequest
 from app.models.error_log import ErrorLog
 from app.models.prospecting_campaign import ProspectingCampaign, ProspectingTarget
 from app.models.newsletter import NewsletterSubscriber, NewsletterArticle
+from app.models.knowledge_gap import KnowledgeGap
 
 __all__ = [
     "Organization",
@@ -58,4 +59,5 @@ __all__ = [
     "ProspectingTarget",
     "NewsletterSubscriber",
     "NewsletterArticle",
+    "KnowledgeGap",
 ]
