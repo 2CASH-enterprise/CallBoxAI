@@ -23,6 +23,7 @@ from app.models.compliance_audit_log import ComplianceAuditLog
 from app.models.data_subject_request import DataSubjectRequest
 from app.models.error_log import ErrorLog
 from app.models.prospecting_campaign import ProspectingCampaign, ProspectingTarget
+from app.models.newsletter import NewsletterSubscriber, NewsletterArticle
 
 __all__ = [
     "Organization",
@@ -55,4 +56,6 @@ __all__ = [
     "ErrorLog",
     "ProspectingCampaign",
     "ProspectingTarget",
+    "NewsletterSubscriber",
+    "NewsletterArticle",
 ]
