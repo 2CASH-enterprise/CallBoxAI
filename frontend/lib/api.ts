@@ -216,6 +216,16 @@ export interface NewsletterSubscriber {
   is_active: boolean;
 }
 
+export interface KnowledgeGap {
+  id: string;
+  agent_id: string | null;
+  call_id: string | null;
+  question: string;
+  resolved: boolean;
+  resolved_at: string | null;
+  created_at: string;
+}
+
 export interface Ticket {
   id: string;
   organization_id: string;
@@ -745,6 +755,13 @@ export const api = {
     request<{ added: number; already_present: number; skipped_no_email: number }>(
       "/admin/newsletter/subscribers/import-from-prospecting", { method: "POST" }
     ),
+
+  listKnowledgeGaps: (organizationId: string, resolved?: boolean) =>
+    request<KnowledgeGap[]>(`/knowledge/gaps${resolved !== undefined ? `?resolved=${resolved}` : ""}`, { organizationId }),
+  resolveKnowledgeGap: (organizationId: string, gapId: string) =>
+    request<KnowledgeGap>(`/knowledge/gaps/${gapId}/resolve`, { method: "POST", organizationId }),
+  deleteKnowledgeGap: (organizationId: string, gapId: string) =>
+    request<{ deleted: boolean }>(`/knowledge/gaps/${gapId}`, { method: "DELETE", organizationId }),
 
   listAgentTeams: (organizationId: string) => request<AgentTeam[]>("/agent-teams", { organizationId }),
   createAgentTeam: (organizationId: string, name: string) =>

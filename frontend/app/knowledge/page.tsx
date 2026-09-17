@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useOrganization } from "@/lib/OrganizationContext";
 import { api, KnowledgeDocument, KnowledgeSearchResult, OrganizationSources, Campaign } from "@/lib/api";
+import { KnowledgeGapsSection } from "@/components/KnowledgeGapsSection";
 import styles from "./knowledge.module.css";
 
 const OBJECTIONS_TEMPLATE = {
@@ -169,6 +170,8 @@ export default function KnowledgePage() {
           </button>
         </div>
       </div>
+
+      <KnowledgeGapsSection />
 
       <div className={styles.section}>
         <div className={styles.sectionHeader}>Sources de l'entreprise (recommandé)</div>
