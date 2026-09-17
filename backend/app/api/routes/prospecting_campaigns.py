@@ -299,7 +299,7 @@ def _analyze_single_target(db: Session, target: ProspectingTarget) -> tuple[bool
     if not target.website_url:
         return False, "Aucun site web renseigné pour cette cible."
 
-    from app.core.website_fetch import fetch_website_text
+    from app.core.website_fetch import fetch_website_text, extract_email_from_text
 
     try:
         website_text = fetch_website_text(target.website_url)
@@ -319,6 +319,16 @@ def _analyze_single_target(db: Session, target: ProspectingTarget) -> tuple[bool
 
     target.extracted_info = extracted
     target.status = "analyzed"
+
+    # Bonus (section prospection) : l'export Atout France ne fournit jamais
+    # d'adresse email — le contenu du site est de toute façon déjà
+    # récupéré, autant y chercher une adresse visible plutôt que de laisser
+    # le champ systématiquement vide.
+    if not target.email:
+        found_email = extract_email_from_text(website_text)
+        if found_email:
+            target.email = found_email
+
     db.commit()
     return True, "Analyse terminée."
 

@@ -3,6 +3,8 @@ Récupération et nettoyage du contenu d'un site web (outil interne de
 prospection) — transforme une page HTML brute en texte lisible, avant
 extraction par un modèle de langage.
 """
+import re
+
 import httpx
 from bs4 import BeautifulSoup
 
@@ -43,3 +45,31 @@ def fetch_website_text(url: str, timeout: float = 10.0) -> str:
     lines = [line.strip() for line in text.splitlines()]
     cleaned = "\n".join(line for line in lines if line)
     return cleaned
+
+
+# Domaines techniques jamais pertinents comme contact d'un établissement
+# (traqueurs, polices, schémas, adresses d'exemple) — filtrés pour éviter
+# de proposer une adresse manifestement inutile.
+_EMAIL_DOMAIN_BLOCKLIST = (
+    "sentry.io", "wixpress.com", "googleusercontent.com", "schema.org",
+    "w3.org", "example.com", "example.org", "domain.com", "yourdomain.com",
+    "godaddy.com", "cloudflare.com",
+)
+_EMAIL_PATTERN = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
+
+
+def extract_email_from_text(text: str) -> str | None:
+    """
+    Cherche une adresse email visible dans le texte d'une page (section
+    prospection) — l'export Atout France n'en fournit aucune, alors que le
+    contenu du site est de toute façon déjà récupéré pour l'analyse
+    pratique : autant en profiter. Retourne la première adresse plausible
+    trouvée, ou None si aucune ne l'est — jamais d'invention.
+    """
+    for match in _EMAIL_PATTERN.finditer(text):
+        candidate = match.group(0).rstrip(".,;:)")
+        domain = candidate.split("@")[-1].lower()
+        if any(domain.endswith(blocked) for blocked in _EMAIL_DOMAIN_BLOCKLIST):
+            continue
+        return candidate
+    return None
