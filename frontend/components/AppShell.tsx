@@ -6,7 +6,7 @@ import { TopBar } from "./TopBar";
 import { CookieBanner } from "./CookieBanner";
 import { useAuth } from "@/lib/AuthContext";
 
-const PUBLIC_PATHS = ["/", "/login", "/register", "/politique-confidentialite"];
+const PUBLIC_PATHS = ["/", "/login", "/register", "/politique-confidentialite", "/cgu"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

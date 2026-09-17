@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, MessageCircle } from "lucide-react";
 import { DemoCallWidget } from "@/components/DemoCallWidget";
 import { CallWaveIllustration } from "@/components/CallWaveIllustration";
 import { DashboardPreview } from "@/components/DashboardPreview";
@@ -169,8 +169,25 @@ export default function LandingPage() {
       </section>
 
       <footer className={styles.footer}>
-        <span>© {new Date().getFullYear()} CallBoxAI</span>
-        <span>France · Suisse · Belgique</span>
+        <div className={styles.footerTop}>
+          <div className={styles.footerBrand}>
+            <span className={styles.footerLogo}>CallBoxAI</span>
+            <p className={styles.footerTagline}>
+              CallBoxAI est une solution développée par SAS 2 Cash Enterprise.
+            </p>
+          </div>
+          <div className={styles.footerLinks}>
+            <a href="https://wa.me/qr/CNE4LVC4KF4LO1" target="_blank" rel="noopener noreferrer" className={styles.footerLink}>
+              <MessageCircle size={14} /> Contact WhatsApp
+            </a>
+            <Link href="/politique-confidentialite" className={styles.footerLink}>Confidentialité</Link>
+            <Link href="/cgu" className={styles.footerLink}>CGU</Link>
+          </div>
+        </div>
+        <div className={styles.footerBottom}>
+          <span>© {new Date().getFullYear()} SAS 2 Cash Enterprise — 1 Rue Hartz Huel, 22500 Kerfot, France</span>
+          <span>France · Suisse · Belgique</span>
+        </div>
       </footer>
 
       <DemoCallWidget />
