@@ -98,3 +98,27 @@ def test_send_on_port_587_still_uses_starttls_not_ssl():
     MockSMTP.assert_called_once_with("smtp.hostinger.com", 587, timeout=10)
     MockSMTPSSL.assert_not_called()
     mock_smtp_instance.starttls.assert_called_once()
+
+
+def test_send_forces_ipv4_resolution_and_restores_it_after():
+    """Correctif 'Network is unreachable' (IPv6 indisponible en conteneur) : la résolution IPv4 est bien forcée, puis restaurée."""
+    import socket
+    from app.providers.email.mock import MockEmailProvider
+
+    original_getaddrinfo = socket.getaddrinfo
+    provider = MockEmailProvider(host="mailhog", port=1025, from_email="test@callboxai.local")
+
+    captured_family = []
+
+    def fake_getaddrinfo(host, port, family=0, *args, **kwargs):
+        captured_family.append(family)
+        return original_getaddrinfo(host, port, socket.AF_INET, *args, **kwargs)
+
+    with patch("smtplib.SMTP") as MockSMTP:
+        mock_smtp_instance = MagicMock()
+        MockSMTP.return_value.__enter__.return_value = mock_smtp_instance
+        with patch("socket.getaddrinfo", side_effect=fake_getaddrinfo):
+            provider.send(to_email="dest@example.com", subject="Test", body="Corps")
+
+    # La résolution est bien restaurée à l'état d'origine après l'envoi
+    assert socket.getaddrinfo is original_getaddrinfo

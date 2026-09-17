@@ -6,6 +6,8 @@ vers un vrai service SMTP (adresse professionnelle, SendGrid...) dès que
 SMTP_USERNAME/SMTP_PASSWORD sont configurés — la quasi-totalité des
 services réels l'exigent, contrairement à Mailhog.
 """
+import socket
+from contextlib import contextmanager
 import smtplib
 from email.message import EmailMessage
 
@@ -17,6 +19,29 @@ from app.providers.email.base import EmailProvider
 # interchangeables. Beaucoup de services pro (Hostinger notamment)
 # recommandent le port 465 en priorité.
 _SSL_PORTS = {465}
+
+
+@contextmanager
+def _force_ipv4_resolution():
+    """
+    Contourne "Network is unreachable" (errno 101), rencontré en conditions
+    réelles avec Hostinger : de nombreux hébergeurs (Hetzner notamment)
+    annoncent une résolution IPv6 alors que le conteneur Docker n'a pas de
+    connectivité IPv6 sortante fonctionnelle. Force la résolution DNS en
+    IPv4 uniquement, le temps de la connexion SMTP — sans changer le nom
+    d'hôte utilisé (la vérification du certificat TLS reste donc correcte,
+    contrairement à une solution qui se connecterait directement à une IP).
+    """
+    original_getaddrinfo = socket.getaddrinfo
+
+    def ipv4_only_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+        return original_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
+
+    socket.getaddrinfo = ipv4_only_getaddrinfo
+    try:
+        yield
+    finally:
+        socket.getaddrinfo = original_getaddrinfo
 
 
 class MockEmailProvider(EmailProvider):
@@ -49,9 +74,10 @@ class MockEmailProvider(EmailProvider):
             message.add_alternative(html_body, subtype="html")
 
         smtp_class = smtplib.SMTP_SSL if (self._use_tls and self._port in _SSL_PORTS) else smtplib.SMTP
-        with smtp_class(self._host, self._port, timeout=10) as smtp:
-            if self._use_tls and self._port not in _SSL_PORTS:
-                smtp.starttls()
-            if self._username and self._password:
-                smtp.login(self._username, self._password)
-            smtp.send_message(message)
+        with _force_ipv4_resolution():
+            with smtp_class(self._host, self._port, timeout=10) as smtp:
+                if self._use_tls and self._port not in _SSL_PORTS:
+                    smtp.starttls()
+                if self._username and self._password:
+                    smtp.login(self._username, self._password)
+                smtp.send_message(message)
