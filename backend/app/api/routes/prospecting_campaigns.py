@@ -258,6 +258,38 @@ def _get_analysis_provider():
     return MockWebsiteAnalysisProvider()
 
 
+def _is_rate_limit_error(exc: Exception) -> bool:
+    """Détecte une limite de fréquence dépassée (429), quel que soit le fournisseur (Mistral, Anthropic...)."""
+    status_code = getattr(exc, "status_code", None)
+    if status_code == 429:
+        return True
+    text = str(exc).lower()
+    return "429" in text or "rate limit" in text or "rate_limited" in text
+
+
+def _extract_with_retry(provider, website_text: str, company_name: str, max_retries: int = 4):
+    """
+    Réessaie automatiquement avec un délai progressif (1s, 2s, 4s, 8s) si le
+    fournisseur signale une limite de fréquence dépassée — indispensable
+    pour l'analyse en lot (section prospection), où plusieurs cibles sont
+    traitées en succession rapide et peuvent facilement dépasser un quota
+    par seconde/minute. Relève toute autre erreur telle quelle.
+    """
+    import time
+
+    delay = 1.0
+    for attempt in range(max_retries + 1):
+        try:
+            return provider.extract_practical_info(website_text, company_name)
+        except Exception as exc:
+            if attempt < max_retries and _is_rate_limit_error(exc):
+                logger.warning("Limite de fréquence atteinte, nouvelle tentative dans %.0fs (essai %d/%d)", delay, attempt + 1, max_retries)
+                time.sleep(delay)
+                delay *= 2
+                continue
+            raise
+
+
 def _analyze_single_target(db: Session, target: ProspectingTarget) -> tuple[bool, str]:
     """
     Retourne (succès, message). Ne lève jamais d'exception — pensé pour être
@@ -280,7 +312,7 @@ def _analyze_single_target(db: Session, target: ProspectingTarget) -> tuple[bool
 
     try:
         provider = _get_analysis_provider()
-        extracted = provider.extract_practical_info(website_text, target.company_name)
+        extracted = _extract_with_retry(provider, website_text, target.company_name)
     except Exception as exc:
         logger.exception("Échec de l'extraction pour la cible %s", target.id)
         return False, f"Échec de l'analyse par le modèle de langage ({exc})."
@@ -332,7 +364,11 @@ def analyze_all_targets(campaign_id: uuid.UUID, db: Session = Depends(get_db), _
 
     analyzed, failed = 0, 0
     details = []
-    for target in targets:
+    for i, target in enumerate(targets):
+        if i > 0:
+            import time
+
+            time.sleep(1.2)  # espace les appels au modèle de langage, pour limiter les dépassements de quota
         success, message = _analyze_single_target(db, target)
         details.append({"target_id": str(target.id), "company_name": target.company_name, "success": success, "message": message})
         if success:
