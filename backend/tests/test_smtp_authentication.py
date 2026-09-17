@@ -58,3 +58,43 @@ def test_use_tls_can_be_forced_off_even_with_credentials():
 
     mock_smtp_instance.starttls.assert_not_called()
     mock_smtp_instance.login.assert_called_once()  # l'authentification, elle, reste indépendante du TLS
+
+
+def test_send_on_port_465_uses_ssl_not_starttls():
+    """Port 465 (Hostinger notamment) : chiffrement SSL implicite dès la connexion, pas STARTTLS."""
+    from app.providers.email.mock import MockEmailProvider
+
+    provider = MockEmailProvider(
+        host="smtp.hostinger.com", port=465, from_email="contact@agenc-ai.com",
+        username="contact@agenc-ai.com", password="mot_de_passe",
+    )
+
+    with patch("smtplib.SMTP_SSL") as MockSMTPSSL, patch("smtplib.SMTP") as MockSMTP:
+        mock_smtp_instance = MagicMock()
+        MockSMTPSSL.return_value.__enter__.return_value = mock_smtp_instance
+
+        provider.send(to_email="dest@example.com", subject="Test", body="Corps")
+
+    MockSMTPSSL.assert_called_once_with("smtp.hostinger.com", 465, timeout=10)
+    MockSMTP.assert_not_called()
+    mock_smtp_instance.starttls.assert_not_called()  # jamais les deux mécanismes à la fois
+    mock_smtp_instance.login.assert_called_once_with("contact@agenc-ai.com", "mot_de_passe")
+
+
+def test_send_on_port_587_still_uses_starttls_not_ssl():
+    from app.providers.email.mock import MockEmailProvider
+
+    provider = MockEmailProvider(
+        host="smtp.hostinger.com", port=587, from_email="contact@agenc-ai.com",
+        username="contact@agenc-ai.com", password="mot_de_passe",
+    )
+
+    with patch("smtplib.SMTP_SSL") as MockSMTPSSL, patch("smtplib.SMTP") as MockSMTP:
+        mock_smtp_instance = MagicMock()
+        MockSMTP.return_value.__enter__.return_value = mock_smtp_instance
+
+        provider.send(to_email="dest@example.com", subject="Test", body="Corps")
+
+    MockSMTP.assert_called_once_with("smtp.hostinger.com", 587, timeout=10)
+    MockSMTPSSL.assert_not_called()
+    mock_smtp_instance.starttls.assert_called_once()

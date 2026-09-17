@@ -11,6 +11,13 @@ from email.message import EmailMessage
 
 from app.providers.email.base import EmailProvider
 
+# Ports SMTP standards utilisant le chiffrement SSL implicite dès la
+# connexion (smtplib.SMTP_SSL), par opposition à STARTTLS (connexion en
+# clair d'abord, puis mise à niveau) — deux mécanismes différents, pas
+# interchangeables. Beaucoup de services pro (Hostinger notamment)
+# recommandent le port 465 en priorité.
+_SSL_PORTS = {465}
+
 
 class MockEmailProvider(EmailProvider):
     def __init__(
@@ -41,8 +48,9 @@ class MockEmailProvider(EmailProvider):
         if html_body:
             message.add_alternative(html_body, subtype="html")
 
-        with smtplib.SMTP(self._host, self._port, timeout=10) as smtp:
-            if self._use_tls:
+        smtp_class = smtplib.SMTP_SSL if (self._use_tls and self._port in _SSL_PORTS) else smtplib.SMTP
+        with smtp_class(self._host, self._port, timeout=10) as smtp:
+            if self._use_tls and self._port not in _SSL_PORTS:
                 smtp.starttls()
             if self._username and self._password:
                 smtp.login(self._username, self._password)
