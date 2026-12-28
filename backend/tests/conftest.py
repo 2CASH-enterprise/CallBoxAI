@@ -8,6 +8,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from fastapi import Request
+
+from app.api.routes.webhooks import verify_retell_webhook_request
 from app.core.database import Base, get_db
 from app.main import app
 
@@ -33,6 +36,17 @@ def db_session():
         session.close()
 
 
+async def _bypass_retell_webhook_signature(request: Request) -> bytes:
+    # Les ~45 appels existants vers /webhooks/retell (dans de nombreux
+    # fichiers de tests, antérieurs à la vérification de signature ajoutée
+    # le 28/12/2026) n'envoient pas d'en-tête X-Retell-Signature — neutralisé
+    # ici par défaut, comme get_db, plutôt que de ré-signer chaque appel.
+    # La vraie application de la signature est testée séparément dans
+    # tests/test_webhook_retell_signature.py, qui retire cette neutralisation
+    # pour ce test précis (app.dependency_overrides.pop(...)).
+    return await request.body()
+
+
 @pytest.fixture()
 def client(db_session):
     def override_get_db():
@@ -42,6 +56,7 @@ def client(db_session):
             pass
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[verify_retell_webhook_request] = _bypass_retell_webhook_signature
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

@@ -15,14 +15,43 @@ qu'on reste en mode Mock, aucun vrai webhook n'arrive jamais ici.
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Request
+import json as _json
+
+from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy.orm import Session
 from fastapi import Depends
 
+from app.core.config import settings
 from app.core.database import get_db
+from app.core.retell_signature import verify_retell_signature
 from app.models.call import Call
 from app.models.agent import Agent
 from app.models.contact import Contact
+
+
+async def verify_retell_webhook_request(request: Request) -> bytes:
+    """
+    Dépendance FastAPI : vérifie que le webhook de fin d'appel vient bien de
+    Retell (en-tête X-Retell-Signature, voir app.core.retell_signature).
+    Ajoutée le 28/12/2026 (signalé par Bob, en suite du point déjà corrigé
+    sur /bob/tools/*) : jusqu'ici n'importe quelle requête, signée ou non,
+    était acceptée ici — n'importe qui connaissant l'URL aurait pu forger un
+    faux appel terminé et déclencher un faux fin-appel chez Bob.
+
+    Dépendance distincte (et non réutilisation directe de
+    verify_retell_tool_request de bob_integration.py) pour ne pas faire
+    dépendre webhooks.py de bob_integration.py — même logique sous-jacente
+    (verify_retell_signature), juste exposée ici en dépendance propre à ce
+    routeur, ce qui permet aussi de la neutraliser indépendamment dans les
+    tests existants (voir tests/conftest.py) sans toucher au pont d'outils.
+    """
+    raw_body = await request.body()
+    valid, reason = verify_retell_signature(
+        raw_body, settings.retell_api_key, request.headers.get("X-Retell-Signature")
+    )
+    if not valid:
+        raise HTTPException(status_code=401, detail=reason)
+    return raw_body
 
 import logging
 
@@ -84,7 +113,11 @@ def _get_or_create_call(db: Session, call_data: dict, provider_call_id: str) -> 
 
 
 @router.post("/retell")
-async def retell_webhook(request: Request, db: Session = Depends(get_db)):
+async def retell_webhook(
+    request: Request,
+    db: Session = Depends(get_db),
+    _raw_body: bytes = Depends(verify_retell_webhook_request),
+):
     """
     Reçoit les événements de fin d'appel envoyés par Retell (call_ended,
     call_analyzed) et complète l'enregistrement Call correspondant — le
@@ -93,12 +126,13 @@ async def retell_webhook(request: Request, db: Session = Depends(get_db)):
     (section 16/19/30), exactement comme pour un appel simulé (voir
     app.core.call_pipeline.apply_post_call_analytics).
 
-    TODO avant production : vérifier l'en-tête X-Retell-Signature (HMAC avec
-    la clé secrète du compte) pour s'assurer que la requête vient bien de
-    Retell et n'a pas été forgée — voir la documentation Retell sur la
-    vérification de signature des webhooks.
+    Signature X-Retell-Signature vérifiée depuis le 28/12/2026 (signalé par
+    Bob, suite au point déjà corrigé sur /bob/tools/*) : sans ça, n'importe
+    qui connaissant l'URL pouvait forger un faux appel terminé et déclencher
+    un faux fin-appel chez Bob. Même vérification que sur /bob/tools/*
+    (voir app.core.retell_signature.verify_retell_signature).
     """
-    payload = await request.json()
+    payload = _json.loads(_raw_body)
     call_data = payload.get("call", {})
     provider_call_id = call_data.get("call_id")
 
