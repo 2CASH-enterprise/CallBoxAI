@@ -1,5 +1,5 @@
 """
-Intégration Bob (contrat bob-callboxai-openapi-v1.yaml, v1.0 du 28/12/2026) :
+Intégration Bob (contrat bob-callboxai-openapi-v1.yaml, v1.1 du 28/12/2026) :
 CallBoxAI fait la VOIX et la LIGNE, en débordement d'appels entrants
 seulement, pour les agences immobilières gérées par Bob. Bob garde les
 DONNÉES (biens, agenda, fiches projet, accords) et l'ESPACE AGENCE — aucun
@@ -165,6 +165,18 @@ class Consommation(BaseModel):
 
 
 # ---------------------------------------------------------------- Chez CallBoxAI
+
+@router.get("/sante")
+async def get_sante(_raw_body: bytes = Depends(verify_bob_request)):
+    """
+    Contrat v1.1 (28/12/2026) : endpoint de test de liaison pour le bouton
+    « Tester la liaison » du Super Admin de Bob. Signature voix-v1 vérifiée
+    comme les autres adresses "Chez CallBoxAI" (corps vide) — 401 via
+    verify_bob_request si la signature est refusée. Ne renvoie et ne touche
+    aucune donnée d'agence.
+    """
+    return {"ok": True, "version": "1.1"}
+
 
 @router.put("/agences/{agence_id}", response_model=ActivationReponse)
 def put_agence(

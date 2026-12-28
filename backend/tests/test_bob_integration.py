@@ -42,6 +42,18 @@ ACTIVATION_PAYLOAD = {
 }
 
 
+def test_sante_with_valid_signature_returns_ok(client):
+    """Contrat v1.1 : bouton « Tester la liaison » du Super Admin de Bob."""
+    response = _signed("get", client, "/api/bob/sante")
+    assert response.status_code == 200
+    assert response.json() == {"ok": True, "version": "1.1"}
+
+
+def test_sante_without_signature_is_rejected(client):
+    response = client.get("/api/bob/sante")
+    assert response.status_code == 401
+
+
 def test_put_without_signature_is_rejected(client):
     response = client.put(f"/api/bob/agences/{uuid.uuid4()}", json=ACTIVATION_PAYLOAD)
     assert response.status_code == 401
