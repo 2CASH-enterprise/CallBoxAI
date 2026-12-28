@@ -26,6 +26,7 @@ from app.models.prospecting_campaign import ProspectingCampaign, ProspectingTarg
 from app.models.newsletter import NewsletterSubscriber, NewsletterArticle
 from app.models.knowledge_gap import KnowledgeGap
 from app.models.call_attempt_log import CallAttemptLog
+from app.models.bob_agency import BobAgency
 
 __all__ = [
     "Organization",
@@ -62,4 +63,5 @@ __all__ = [
     "NewsletterArticle",
     "KnowledgeGap",
     "CallAttemptLog",
+    "BobAgency",
 ]

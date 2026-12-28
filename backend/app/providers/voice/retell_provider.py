@@ -543,6 +543,7 @@ class RetellProvider(VoiceProvider):
         existing_agent_id: str | None = None,
         existing_llm_id: str | None = None,
         knowledge_base_id: str | None = None,
+        extra_tools: list[dict] | None = None,
     ) -> dict:
         """
         Crée (ou MET À JOUR si existing_agent_id/existing_llm_id sont
@@ -571,8 +572,14 @@ class RetellProvider(VoiceProvider):
         informations, l'agent se crée quand même, simplement sans ces
         outils — résilience (section 29), pas de blocage sur une
         configuration manquante.
+
+        extra_tools (intégration Bob, contrat bob-callboxai-openapi-v1.yaml) :
+        outils supplémentaires déjà entièrement construits par l'appelant
+        (URL, schéma...), ajoutés tels quels — utilisé quand le jeu d'outils
+        ne correspond à aucun des toggles ci-dessus (ex. agence immobilière
+        Bob, dont les outils interrogent un système tiers, pas le nôtre).
         """
-        tools: list[dict] = []
+        tools: list[dict] = list(extra_tools or [])
         if pms_enabled and organization_id and public_base_url:
             tools += _build_pms_tools(organization_id, public_base_url)
         if kyc_enabled and organization_id and callboxai_agent_id and public_base_url:

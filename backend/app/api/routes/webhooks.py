@@ -169,6 +169,19 @@ async def retell_webhook(request: Request, db: Session = Depends(get_db)):
             call.transcript = "[Non conservé — consentement à l'enregistrement refusé par l'interlocuteur]"
             call.summary = "[Non conservé — consentement à l'enregistrement refusé par l'interlocuteur]"
 
+        # Intégration Bob (contrat bob-callboxai-openapi-v1.yaml) : si cet
+        # appel concerne un agent provisionné pour une agence Bob, on
+        # renvoie le résumé à Bob (POST /voix/fin-appel). Jamais pour un
+        # agent ordinaire (aucune BobAgency associée) — recherche ciblée,
+        # pas de surcoût pour les autres clients.
+        from app.models.bob_agency import BobAgency
+
+        bob_agency = db.query(BobAgency).filter(BobAgency.agent_id == call.agent_id).first()
+        if bob_agency:
+            from app.api.routes.bob_integration import _map_call_outcome_to_bob_issue, send_fin_appel
+
+            send_fin_appel(db, call, bob_agency, _map_call_outcome_to_bob_issue(call))
+
     db.commit()
     return {"status": "ok"}
 

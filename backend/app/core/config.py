@@ -86,6 +86,19 @@ class Settings(BaseSettings):
     twilio_auth_token: str = ""
     twilio_phone_number: str = ""
 
+    # Intégration Bob (contrat bob-callboxai-openapi-v1.yaml, v1.0 du
+    # 28/12/2026) : CallBoxAI fait la voix et la ligne, en débordement
+    # d'appels entrants, pour les agences immobilières gérées par Bob.
+    # bob_callbox_secret : secret partagé HMAC "voix-v1" (64 caractères
+    # aléatoires) — JAMAIS dans ce dépôt, un journal ou une conversation ;
+    # à renseigner manuellement sur le serveur (`read -s`), transmis par
+    # Thérèse aux deux parties séparément. Vide par défaut : sans lui,
+    # toute requête Bob est refusée (401) plutôt que traitée sans vérification.
+    bob_callbox_secret: str = ""
+    # Adresse de base de l'API Bob ("Chez Bob" du contrat — outils pendant
+    # l'appel, contexte, fin d'appel) que CallBoxAI appelle.
+    bob_api_base_url: str = "https://agenc-ai.com/bob/api/v1"
+
     environment: str = "development"
 
     # Clé de signature des tokens JWT (section 24 du cahier des charges).

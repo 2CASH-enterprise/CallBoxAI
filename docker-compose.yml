@@ -87,6 +87,12 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:-}
+      # Intégration Bob (contrat bob-callboxai-openapi-v1.yaml) : même bug
+      # récurrent qu'au-dessus. BOB_CALLBOX_SECRET : secret partagé HMAC
+      # "voix-v1", jamais commité, placé directement dans .env sur le
+      # serveur par Thérèse (read -s), jamais dans ce dépôt.
+      BOB_CALLBOX_SECRET: ${BOB_CALLBOX_SECRET:-}
+      BOB_API_BASE_URL: ${BOB_API_BASE_URL:-https://agenc-ai.com/bob/api/v1}
       # Même bug que PUBLIC_BASE_URL à l'origine : oublié à l'introduction
       # de l'appel de démo public (section 1), corrigé directement cette fois.
       DEMO_AGENT_RETELL_ID: ${DEMO_AGENT_RETELL_ID:-}
