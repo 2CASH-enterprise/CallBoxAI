@@ -25,6 +25,7 @@ from app.models.error_log import ErrorLog
 from app.models.prospecting_campaign import ProspectingCampaign, ProspectingTarget
 from app.models.newsletter import NewsletterSubscriber, NewsletterArticle
 from app.models.knowledge_gap import KnowledgeGap
+from app.models.call_attempt_log import CallAttemptLog
 
 __all__ = [
     "Organization",
@@ -60,4 +61,5 @@ __all__ = [
     "NewsletterSubscriber",
     "NewsletterArticle",
     "KnowledgeGap",
+    "CallAttemptLog",
 ]

@@ -4,7 +4,7 @@ horodatée et immuable qu'un contact a accepté d'être appelé. Voir
 app.models.consent_record pour le principe d'immuabilité.
 """
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -109,19 +109,30 @@ def revoke_consent(
     return record
 
 
-def has_valid_consent(db: Session, organization_id: uuid.UUID, contact_id: uuid.UUID) -> bool:
+def has_valid_consent(
+    db: Session,
+    organization_id: uuid.UUID,
+    contact_id: uuid.UUID,
+    max_age_days: int | None = None,
+    now: datetime | None = None,
+) -> bool:
     """
     Fonction réutilisable (section 42/43) : un contact a un consentement
     valide s'il existe AU MOINS UN enregistrement non révoqué — utilisée par
-    le futur "Compliance Check" avant de déclencher un appel B2C.
+    le Compliance Check avant de déclencher un appel B2C.
+
+    `max_age_days` (ex. 365 pour la France depuis le décret n°2026-662 du
+    23/07/2026) exclut tout enregistrement trop ancien : un consentement non
+    révoqué mais expiré ne compte plus comme valide. None (marché sans règle
+    de durée) conserve l'ancien comportement : tout enregistrement non révoqué
+    suffit, quel que soit son âge.
     """
-    return (
-        db.query(ConsentRecord)
-        .filter(
-            ConsentRecord.organization_id == organization_id,
-            ConsentRecord.contact_id == contact_id,
-            ConsentRecord.revoked_at.is_(None),
-        )
-        .first()
-        is not None
+    now = now or datetime.utcnow()
+    query = db.query(ConsentRecord).filter(
+        ConsentRecord.organization_id == organization_id,
+        ConsentRecord.contact_id == contact_id,
+        ConsentRecord.revoked_at.is_(None),
     )
+    if max_age_days is not None:
+        query = query.filter(ConsentRecord.consented_at >= now - timedelta(days=max_age_days))
+    return query.first() is not None
