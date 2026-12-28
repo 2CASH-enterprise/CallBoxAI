@@ -40,8 +40,10 @@ from app.core.bob_agent_prompt import build_bob_system_prompt, build_bob_tools
 from app.core.bob_signature import build_voix_headers, verify_voix_signature
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.retell_signature import verify_retell_signature
 from app.models.agent import Agent
 from app.models.bob_agency import BobAgency
+from app.models.bob_call_event import BobCallEvent
 from app.models.call import Call
 from app.models.organization import Organization
 
@@ -84,6 +86,24 @@ async def verify_bob_request(request: Request) -> bytes:
     )
     if not valid:
         logger.warning("Requête Bob refusée : %s", reason)
+        raise HTTPException(status_code=401, detail=reason)
+    return raw_body
+
+
+async def verify_retell_tool_request(request: Request) -> bytes:
+    """
+    Dépendance FastAPI : vérifie que l'appel d'outil vient bien de Retell
+    (en-tête X-Retell-Signature, voir app.core.retell_signature). Ajoutée le
+    28/12/2026 (signalé par Bob) : /bob/tools/* relayait auparavant N'IMPORTE
+    QUELLE requête, signée ou non, vers Bob — n'importe qui aurait pu
+    forger un rendez-vous, un message urgent ou un accord de rappel.
+    """
+    raw_body = await request.body()
+    valid, reason = verify_retell_signature(
+        raw_body, settings.retell_api_key, request.headers.get("X-Retell-Signature")
+    )
+    if not valid:
+        logger.warning("Appel d'outil Bob refusé (signature Retell invalide) : %s", reason)
         raise HTTPException(status_code=401, detail=reason)
     return raw_body
 
@@ -357,25 +377,35 @@ _OUTIL_PATHS = {
 
 
 @tools_router.post("/contexte_appel")
-async def tool_contexte_appel(agence_id: str, request: Request, db: Session = Depends(get_db)):
+async def tool_contexte_appel(
+    agence_id: str, request: Request, db: Session = Depends(get_db),
+    _raw_body: bytes = Depends(verify_retell_tool_request),
+):
     """
     Appelé par l'agent EN TOUT PREMIER (voir app.core.bob_agent_prompt) :
     relaie POST /voix/contexte chez Bob. Volontairement permissif en cas
     d'échec (résilience, section 29) : un message de secours générique est
     renvoyé plutôt que de faire planter le début de l'appel.
+
+    "numero_appelant_connu" (ajouté le 28/12/2026, signalé par Bob — règle 7) :
+    calculé ICI, localement, à partir de ce que Retell nous transmet
+    réellement (call.from_number) — jamais déduit par l'agent lui-même, qui
+    n'a aucun moyen fiable de savoir si le numéro est masqué ou absent (cas
+    d'un appel d'essai web, notamment, où il n'y a aucun numéro du tout).
     """
     payload = await request.json()
     call_obj = payload.get("call", {}) or {}
+    numero_appelant_connu = bool(call_obj.get("from_number"))
     body = {
         "agence_id": agence_id,
         "appel_id": call_obj.get("call_id", ""),
         "appelant": call_obj.get("from_number"),
     }
     try:
-        return _call_bob(_CONTEXTE_PATH, body, timeout=BOB_TOOL_TIMEOUT_SECONDS)
+        reponse = _call_bob(_CONTEXTE_PATH, body, timeout=BOB_TOOL_TIMEOUT_SECONDS)
     except Exception:
         logger.exception("Échec de l'appel à voix/contexte chez Bob pour l'agence %s", agence_id)
-        return {
+        reponse = {
             "accueil": "Bonjour, je rencontre une difficulté technique pour l'instant. Je transmets votre appel à l'agence.",
             "ouvert_maintenant": False,
             "plafond_atteint": True,
@@ -383,10 +413,15 @@ async def tool_contexte_appel(agence_id: str, request: Request, db: Session = De
             "question_rappel": "Souhaitez-vous qu'un conseiller vous rappelle ?",
             "pieces_location": [],
         }
+    reponse["numero_appelant_connu"] = numero_appelant_connu
+    return reponse
 
 
 @tools_router.post("/{outil_name}")
-async def tool_proxy(outil_name: str, agence_id: str, request: Request):
+async def tool_proxy(
+    outil_name: str, agence_id: str, request: Request, db: Session = Depends(get_db),
+    _raw_body: bytes = Depends(verify_retell_tool_request),
+):
     """
     Relaie un outil du contrat Bob (section "Chez Bob") pendant l'appel.
     Timeout à 3 s (section "Délais" du contrat) : au-delà, réponse de repli
@@ -400,9 +435,18 @@ async def tool_proxy(outil_name: str, agence_id: str, request: Request):
     payload = await request.json()
     call_obj = payload.get("call", {}) or {}
     args = payload.get("args", payload) if "args" in payload else {k: v for k, v in payload.items() if k != "call"}
+
+    # Trace l'outil réellement appelé par l'agent (section "Fin d'appel" du
+    # contrat, champs "outils"/"projet") — AVANT l'appel à Bob, puisque c'est
+    # ce que l'agent a fait qui compte ici, que Bob réponde ou non ensuite.
+    appel_id = call_obj.get("call_id", "")
+    if appel_id:
+        db.add(BobCallEvent(provider_call_id=appel_id, outil=outil_name, arguments=args))
+        db.commit()
+
     body = {
         "agence_id": agence_id,
-        "appel_id": call_obj.get("call_id", ""),
+        "appel_id": appel_id,
         "appelant": call_obj.get("from_number"),
         "arguments": args,
     }
@@ -439,7 +483,50 @@ def _map_call_outcome_to_bob_issue(call: Call) -> str:
     return "RACCROCHE"
 
 
-def send_fin_appel(db: Session, call: Call, bob_agency: BobAgency, issue: str) -> None:
+_ROLE_MAP = {"agent": "agent", "user": "appelant"}
+
+
+def _build_transcription(raw_call_data: dict | None) -> list[dict]:
+    """
+    Construit la liste {role, texte, t} exigée par FinAppel. Priorité à
+    `transcript_object` de Retell (liste structurée agent/user, avec les
+    horodatages mot-à-mot) ; à défaut, découpe grossière du `transcript`
+    plat ("Agent: ...\\nUser: ...") sans horodatage (t=0) — mieux qu'aucune
+    transcription du tout. Plafonné à 400 entrées / 2000 caractères chacune
+    (limites du schéma FinAppel).
+    """
+    raw_call_data = raw_call_data or {}
+    entries: list[dict] = []
+
+    structured = raw_call_data.get("transcript_object")
+    if isinstance(structured, list) and structured:
+        for item in structured:
+            role = _ROLE_MAP.get((item.get("role") or "").lower(), "appelant")
+            texte = (item.get("content") or "").strip()
+            if not texte:
+                continue
+            words = item.get("words") or []
+            t = words[0].get("start", 0) if words else 0
+            entries.append({"role": role, "texte": texte[:2000], "t": t})
+    else:
+        flat = raw_call_data.get("transcript") or ""
+        for line in flat.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            if line.lower().startswith("agent:"):
+                role, texte = "agent", line[len("agent:"):].strip()
+            elif line.lower().startswith("user:"):
+                role, texte = "appelant", line[len("user:"):].strip()
+            else:
+                continue
+            if texte:
+                entries.append({"role": role, "texte": texte[:2000], "t": 0})
+
+    return entries[:400]
+
+
+def send_fin_appel(db: Session, call: Call, bob_agency: BobAgency, issue: str, raw_call_data: dict | None = None) -> None:
     """
     Envoie POST /voix/fin-appel chez Bob (section "Chez Bob" du contrat),
     appelé depuis le webhook Retell (call_analyzed) pour un appel rattaché
@@ -447,6 +534,11 @@ def send_fin_appel(db: Session, call: Call, bob_agency: BobAgency, issue: str) -
     ne doit jamais faire échouer le traitement du webhook Retell lui-même
     — le contrat prévoit d'ailleurs 3 nouvelles tentatives CÔTÉ BOB en cas
     de non-200, donc un échec ponctuel ici n'est pas nécessairement définitif.
+
+    `transcription`, `projet`, `outils` (ajoutés le 28/12/2026, demandés par
+    Bob — point 3) : `raw_call_data` est le payload brut du webhook Retell
+    (pour la transcription structurée) ; `projet`/`outils` viennent de
+    BobCallEvent, alimenté par tool_proxy pendant l'appel (voir plus haut).
     """
     appelant = None
     if call.contact_id:
@@ -454,6 +546,20 @@ def send_fin_appel(db: Session, call: Call, bob_agency: BobAgency, issue: str) -
 
         contact = db.query(Contact).filter(Contact.id == call.contact_id).first()
         appelant = contact.phone if contact else None
+
+    events = []
+    if call.provider_call_id:
+        events = (
+            db.query(BobCallEvent)
+            .filter(BobCallEvent.provider_call_id == call.provider_call_id)
+            .order_by(BobCallEvent.id.asc())
+            .all()
+        )
+    outils = [e.outil for e in events]
+    projet = None
+    for e in events:
+        if e.outil == "fiche_projet" and isinstance(e.arguments, dict) and e.arguments.get("projet"):
+            projet = e.arguments["projet"]
 
     body = {
         "agence_id": bob_agency.agence_id,
@@ -464,6 +570,9 @@ def send_fin_appel(db: Session, call: Call, bob_agency: BobAgency, issue: str) -
         "issue": issue,
         "resume": (call.summary or "")[:600],
         "minutes_comptees": round((call.duration_seconds or 0) / 60, 2),
+        "projet": projet,
+        "transcription": _build_transcription(raw_call_data),
+        "outils": outils,
     }
     try:
         _call_bob("/voix/fin-appel", body, timeout=BOB_DEFAULT_TIMEOUT_SECONDS)

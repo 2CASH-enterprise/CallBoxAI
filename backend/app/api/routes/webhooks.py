@@ -180,7 +180,7 @@ async def retell_webhook(request: Request, db: Session = Depends(get_db)):
         if bob_agency:
             from app.api.routes.bob_integration import _map_call_outcome_to_bob_issue, send_fin_appel
 
-            send_fin_appel(db, call, bob_agency, _map_call_outcome_to_bob_issue(call))
+            send_fin_appel(db, call, bob_agency, _map_call_outcome_to_bob_issue(call), raw_call_data=call_data)
 
     db.commit()
     return {"status": "ok"}

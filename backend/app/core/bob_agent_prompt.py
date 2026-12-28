@@ -131,6 +131,7 @@ def build_bob_tools(agence_id: str, public_base_url: str) -> list[dict]:
                     "pieces_min": {"type": "integer"},
                     "surface_min": {"type": "number"},
                     "nom": {"type": "string"},
+                    "telephone": {"type": "string", "description": "Format E.164 ; par défaut le numéro de l'appelant"},
                 },
                 "required": ["projet"],
             },
@@ -203,9 +204,13 @@ Règles non négociables, à respecter strictement pendant tout l'appel :
 6. Une fois par appel, vers la fin, si whatsapp_texte existe : "Vous pouvez aussi écrire à
    l'agence sur WhatsApp au {{whatsapp_texte}} ; l'assistant vous y répond à toute heure, avec
    les photos des biens."
-7. Rappel par l'agence : pose la question EXACTE fournie (question_rappel) ; seulement après
-   un "oui" clair, utilise accord_rappel. Si le numéro de l'appelant est masqué, demande-le et
-   relis-le chiffre par chiffre pour confirmation.
+7. Numéro de téléphone : contexte_appel renvoie "numero_appelant_connu" (vrai/faux). S'il est
+   FAUX (numéro masqué, ou appel de test sans ligne téléphonique), tu DOIS demander le numéro à
+   voix haute et le relire chiffre par chiffre pour confirmation AVANT d'utiliser prendre_rdv,
+   fiche_projet ou accord_rappel — transmets-le alors explicitement dans le champ "telephone" de
+   l'outil. S'il est VRAI, ne demande rien, le numéro est déjà connu automatiquement.
+   Rappel par l'agence : pose la question EXACTE fournie (question_rappel) ; seulement après un
+   "oui" clair, utilise accord_rappel.
 8. Durée maximale : 10 minutes. À 9 minutes, propose un message ou un rendez-vous et conclus.
 9. Si plafond_atteint est vrai, ou si les outils ne répondent pas : dis le message_secours
    fourni par contexte_appel, puis termine l'appel. Jamais de file d'attente.

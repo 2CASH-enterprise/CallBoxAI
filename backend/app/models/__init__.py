@@ -27,6 +27,7 @@ from app.models.newsletter import NewsletterSubscriber, NewsletterArticle
 from app.models.knowledge_gap import KnowledgeGap
 from app.models.call_attempt_log import CallAttemptLog
 from app.models.bob_agency import BobAgency
+from app.models.bob_call_event import BobCallEvent
 
 __all__ = [
     "Organization",
@@ -64,4 +65,5 @@ __all__ = [
     "KnowledgeGap",
     "CallAttemptLog",
     "BobAgency",
+    "BobCallEvent",
 ]
