@@ -630,11 +630,18 @@ class RetellProvider(VoiceProvider):
         """
         Crée une session d'appel Web (WebRTC, section 16) : permet de tester
         la conversation vocale en direct depuis le navigateur, sans passer
-        par un numéro de téléphone ni par Twilio. Retourne notamment un
-        access_token à utiliser côté frontend avec le SDK Web de Retell.
+        par un numéro de téléphone ni par Twilio. Retourne access_token,
+        call_id, transport et ice_servers — le frontend (SDK 3.x,
+        RetellWebClient.startCall(), transport "gateway") a besoin des
+        QUATRE pour se connecter, pas seulement de l'access_token.
+
+        Migré le 28/12/2026 : /v2/create-web-call renvoie désormais
+        HTTP 400 "Deprecated API usage is no longer supported" (retiré par
+        Retell le 30/09/2026, confirmé en conditions réelles) ; remplacé par
+        /v3/create-web-call, même corps de requête, réponse enrichie.
         """
         response = self._client.post(
-            "/v2/create-web-call",
+            "/v3/create-web-call",
             json={"agent_id": agent_id or self._agent_id},
         )
         response.raise_for_status()

@@ -844,7 +844,12 @@ export const api = {
       body: JSON.stringify(data),
     }),
   createAgentTestCall: (organizationId: string, agentId: string) =>
-    request<{ access_token: string; call_id: string }>(`/agents/${agentId}/test-call`, {
+    request<{
+      access_token: string;
+      call_id: string;
+      transport?: string;
+      ice_servers?: RTCIceServer[];
+    }>(`/agents/${agentId}/test-call`, {
       method: "POST",
       organizationId,
     }),

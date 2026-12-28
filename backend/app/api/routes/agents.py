@@ -96,6 +96,11 @@ class AgentOut(BaseModel):
 class WebCallOut(BaseModel):
     access_token: str
     call_id: str
+    # Ajoutés le 28/12/2026 (migration /v3/create-web-call) : le SDK 3.x
+    # (RetellWebClient, transport "gateway") a besoin de ces deux champs en
+    # plus de access_token/call_id pour établir la connexion WebRTC.
+    transport: str | None = None
+    ice_servers: list[dict] | None = None
 
 
 def _provision_retell_agent_if_configured(agent: Agent, db: Session) -> None:
@@ -288,7 +293,12 @@ def create_test_web_call(
     )
     db.commit()
 
-    return WebCallOut(access_token=result["access_token"], call_id=result["call_id"])
+    return WebCallOut(
+        access_token=result["access_token"],
+        call_id=result["call_id"],
+        transport=result.get("transport"),
+        ice_servers=result.get("ice_servers"),
+    )
 
 
 # ---------- Demandes de création d'agent (section 41) ----------

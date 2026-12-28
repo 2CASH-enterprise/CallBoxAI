@@ -146,3 +146,30 @@ def test_retell_provider_provision_agent_handles_empty_publish_response(mock_pos
     )
 
     assert result["agent_id"] == "agent_fake456"  # ne plante pas, retourne bien l'agent_id
+
+
+@patch("httpx.Client.post")
+def test_create_web_call_uses_v3_endpoint(mock_post):
+    """
+    Migration du 28/12/2026 : /v2/create-web-call renvoie HTTP 400
+    "Deprecated API usage is no longer supported" en conditions réelles
+    (confirmé en production) — /v3/create-web-call est le seul chemin valide.
+    """
+    from unittest.mock import MagicMock
+    from app.providers.voice.retell_provider import RetellProvider
+
+    response = MagicMock()
+    response.json.return_value = {
+        "access_token": "tok-xyz", "call_id": "call-xyz",
+        "transport": "gateway", "ice_servers": [{"urls": "stun:stun.l.google.com:19302"}],
+    }
+    response.raise_for_status.return_value = None
+    mock_post.return_value = response
+
+    provider = RetellProvider(api_key="fake_key", agent_id="")
+    result = provider.create_web_call(agent_id="agent_abc")
+
+    assert mock_post.call_args[0][0] == "/v3/create-web-call"
+    assert mock_post.call_args[1]["json"] == {"agent_id": "agent_abc"}
+    assert result["transport"] == "gateway"
+    assert result["ice_servers"] == [{"urls": "stun:stun.l.google.com:19302"}]

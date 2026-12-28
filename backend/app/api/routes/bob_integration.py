@@ -275,10 +275,12 @@ def post_essai(
     """
     Lien d'essai navigateur (WebRTC, via l'agent vocal actuellement
     provisionné — Retell tant que Mistral Voxtral n'a pas remplacé la voix).
-    NOTE : la page frontend qui consomme ce jeton (ouvrir le micro, lancer
-    l'appel WebRTC) n'est pas encore construite à ce jour — cet endpoint
-    backend est fonctionnel et testé, mais le lien renvoyé n'ouvre encore
-    rien côté navigateur tant que cette page n'existe pas.
+    Page frontend : /bob-essai/{access_token} (construite le 28/12/2026).
+
+    L'URL porte aussi call_id/transport/ice_servers en requête (en plus de
+    access_token dans le chemin) : le SDK 3.x (RetellWebClient, transport
+    "gateway", suite à la migration /v3/create-web-call) en a besoin TOUS
+    pour se connecter, pas seulement de l'access_token.
     """
     bob_agency = db.query(BobAgency).filter(BobAgency.agence_id == agence_id).first()
     if not bob_agency:
@@ -292,10 +294,19 @@ def post_essai(
     provider = RetellProvider(api_key=settings.retell_api_key, agent_id=agent.retell_agent_id)
     web_call = provider.create_web_call(agent_id=agent.retell_agent_id)
 
+    import json as _json
+    from urllib.parse import urlencode
+
+    query = urlencode({
+        "call_id": web_call.get("call_id", ""),
+        "transport": web_call.get("transport", ""),
+        "ice_servers": _json.dumps(web_call.get("ice_servers") or []),
+    })
+
     base = (settings.frontend_base_url or "").rstrip("/")
     expire_le = datetime.utcnow().isoformat() + "Z"
     return {
-        "url": f"{base}/bob-essai/{web_call.get('access_token', '')}",
+        "url": f"{base}/bob-essai/{web_call.get('access_token', '')}?{query}",
         "expire_le": expire_le,
     }
 

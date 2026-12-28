@@ -4,16 +4,21 @@
  * Widget de test vocal en direct (Web Call Retell, section 16 du cahier des
  * charges). Établit une connexion WebRTC directement dans le navigateur —
  * aucun numéro de téléphone, aucun Twilio nécessaire pour ce test.
+ *
+ * Migré le 28/12/2026 vers le SDK 3.x (RetellWebClient, transport
+ * "gateway") suite au retrait de /v2/create-web-call par Retell. Limitation
+ * confirmée dans le code source du SDK 3.0.5 : la voie "serveur mint le
+ * jeton, le navigateur rejoint" (la seule possible ici, puisque la clé API
+ * ne doit jamais être exposée au navigateur) n'émet plus "agent_start_talking"
+ * / "agent_stop_talking" / "update" (transcription) — uniquement
+ * call_started/call_ready/call_ended/error/audio. L'indicateur "l'agent
+ * parle" et la transcription en direct ont donc été retirés : ce n'est pas
+ * un choix, c'est ce que le SDK permet depuis cette migration forcée.
  */
 import { useEffect, useRef, useState } from "react";
 import { RetellWebClient } from "retell-client-js-sdk";
 import { api, ApiError } from "@/lib/api";
 import styles from "./RetellTestCallWidget.module.css";
-
-interface TranscriptTurn {
-  role: string;
-  content: string;
-}
 
 type CallState = "idle" | "connecting" | "active" | "ended" | "error";
 
@@ -28,8 +33,6 @@ export function RetellTestCallWidget({
 }) {
   const [state, setState] = useState<CallState>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [transcript, setTranscript] = useState<TranscriptTurn[]>([]);
-  const [agentTalking, setAgentTalking] = useState(false);
   const clientRef = useRef<RetellWebClient | null>(null);
 
   useEffect(() => {
@@ -38,15 +41,10 @@ export function RetellTestCallWidget({
 
     client.on("call_started", () => setState("active"));
     client.on("call_ended", () => setState("ended"));
-    client.on("agent_start_talking", () => setAgentTalking(true));
-    client.on("agent_stop_talking", () => setAgentTalking(false));
     client.on("error", (message: string) => {
       setError(message || "Erreur pendant l'appel");
       setState("error");
       client.stopCall();
-    });
-    client.on("update", (payload: { transcript?: TranscriptTurn[] }) => {
-      if (payload.transcript) setTranscript(payload.transcript);
     });
 
     return () => {
@@ -58,8 +56,13 @@ export function RetellTestCallWidget({
     setError(null);
     setState("connecting");
     try {
-      const { access_token } = await api.createAgentTestCall(organizationId, agentId);
-      await clientRef.current?.startCall({ accessToken: access_token });
+      const { access_token, call_id, transport, ice_servers } = await api.createAgentTestCall(organizationId, agentId);
+      await clientRef.current?.startCall({
+        accessToken: access_token,
+        callId: call_id,
+        transport: (transport as "gateway" | undefined) || "gateway",
+        iceServers: ice_servers,
+      });
     } catch (e) {
       const message = e instanceof ApiError ? e.message : "Impossible de démarrer le test vocal.";
       setError(message);
@@ -92,7 +95,7 @@ export function RetellTestCallWidget({
           <span>
             {state === "idle" && "Prêt à démarrer"}
             {state === "connecting" && "Connexion en cours…"}
-            {state === "active" && (agentTalking ? "L'agent parle…" : "En écoute — parlez maintenant")}
+            {state === "active" && "En communication — parlez normalement"}
             {state === "ended" && "Appel terminé"}
             {state === "error" && "Erreur"}
           </span>
@@ -117,17 +120,6 @@ export function RetellTestCallWidget({
             </button>
           )}
         </div>
-
-        {transcript.length > 0 && (
-          <div className={styles.transcript}>
-            {transcript.map((turn, i) => (
-              <div key={i} className={styles.transcriptLine}>
-                <strong>{turn.role === "agent" ? "Agent" : "Vous"} : </strong>
-                {turn.content}
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );

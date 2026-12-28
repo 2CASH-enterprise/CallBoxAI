@@ -140,6 +140,48 @@ def test_essai_without_provisioned_agent_is_503(client):
     assert response.status_code == 503
 
 
+def test_essai_url_carries_transport_and_ice_servers(client, db_session, monkeypatch):
+    """
+    Migration /v3/create-web-call (28/12/2026) : le lien d'essai doit porter
+    call_id/transport/ice_servers en plus de l'access_token — le SDK 3.x
+    (RetellWebClient, transport gateway) ne peut pas se connecter avec
+    l'access_token seul.
+    """
+    from app.models.agent import Agent
+    from app.models.bob_agency import BobAgency
+    from app.models.organization import Organization
+
+    org = Organization(name="Bob — Agence Essai")
+    db_session.add(org)
+    db_session.flush()
+    agent = Agent(organization_id=org.id, name="Bob — Agence Essai", retell_agent_id="retell-agent-essai")
+    db_session.add(agent)
+    db_session.flush()
+    agence_id = str(uuid.uuid4())
+    bob_agency = BobAgency(agence_id=agence_id, organization_id=org.id, agent_id=agent.id, nom_affiche="Agence Essai")
+    db_session.add(bob_agency)
+    db_session.commit()
+
+    monkeypatch.setattr(settings, "retell_api_key", "fake-retell-key")
+    monkeypatch.setattr(
+        "app.providers.voice.retell_provider.RetellProvider.create_web_call",
+        lambda self, agent_id=None: {
+            "access_token": "tok-abc",
+            "call_id": "call-abc",
+            "transport": "gateway",
+            "ice_servers": [{"urls": "stun:stun.l.google.com:19302"}],
+        },
+    )
+
+    response = _signed("post", client, f"/api/bob/agences/{agence_id}/essai")
+    assert response.status_code == 200
+    url = response.json()["url"]
+    assert url.startswith(f"{settings.frontend_base_url}/bob-essai/tok-abc?")
+    assert "call_id=call-abc" in url
+    assert "transport=gateway" in url
+    assert "ice_servers=" in url
+
+
 def test_put_without_secret_configured_returns_503(client):
     settings.bob_callbox_secret = ""
     raw = json.dumps(ACTIVATION_PAYLOAD, separators=(",", ":")).encode("utf-8")
