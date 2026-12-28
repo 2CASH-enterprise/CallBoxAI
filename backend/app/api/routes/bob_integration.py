@@ -127,7 +127,7 @@ class Activation(BaseModel):
     transfert: Transfert | None = None
     url_bob: str | None = None
     plafond_minutes_mois: int = 300
-    voix: str = "fr_marie_neutral"
+    voix: str = "cartesia-Emma"
 
 
 class ActivationReponse(BaseModel):

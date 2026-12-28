@@ -45,7 +45,7 @@ class BobAgency(Base):
     transfert_numero = Column(String, nullable=True)
     transfert_plages = Column(JSON, nullable=True)
     plafond_minutes_mois = Column(Integer, nullable=False, default=300)
-    voix = Column(String, nullable=True, default="fr_marie_neutral")
+    voix = Column(String, nullable=True, default="cartesia-Emma")
 
     # Statut ACTIF | EN_PREPARATION | COUPE (schéma ActivationReponse) —
     # EN_PREPARATION tant que numero_renvoi n'est pas encore attribué (la

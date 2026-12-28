@@ -80,7 +80,7 @@ def test_retell_provider_provision_agent_orchestrates_correctly(mock_post):
     llm_response.raise_for_status.return_value = None
 
     agent_response = MagicMock()
-    agent_response.json.return_value = {"agent_id": "agent_fake456", "is_published": False}
+    agent_response.json.return_value = {"agent_id": "agent_fake456", "is_published": False, "version": 0}
     agent_response.raise_for_status.return_value = None
 
     publish_response = MagicMock()
@@ -110,6 +110,9 @@ def test_retell_provider_provision_agent_orchestrates_correctly(mock_post):
 
     publish_call = mock_post.call_args_list[2]
     assert publish_call[0][0] == "/publish-agent-version/agent_fake456"
+    # Découverte 28/12/2026 : Retell exige désormais "version" dans le corps,
+    # sans quoi l'appel réel renvoie 400 Bad Request.
+    assert publish_call[1]["json"] == {"version": 0}
 
 
 @patch("httpx.Client.post")

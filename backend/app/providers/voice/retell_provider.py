@@ -505,15 +505,21 @@ class RetellProvider(VoiceProvider):
         response.raise_for_status()
         return response.json()
 
-    def publish_agent(self, agent_id: str) -> dict:
+    def publish_agent(self, agent_id: str, version: int) -> dict:
         """
-        Publie la dernière version de l'agent pour la rendre effectivement
-        appelable. Utilise /publish-agent-version/{agent_id} — l'ancien
-        /publish-agent/{agent_id} est annoncé comme déprécié par Retell
-        (notice reçue le 24/08/2026, retrait à venir), migré ici avant que
-        ça ne casse en production.
+        Publie la version `version` de l'agent (brouillon courant) pour la
+        rendre effectivement appelable. Utilise /publish-agent-version/
+        {agent_id} — l'ancien /publish-agent/{agent_id} est annoncé comme
+        déprécié par Retell (notice reçue le 24/08/2026, retrait à venir),
+        migré ici avant que ça ne casse en production.
+
+        Découverte le 28/12/2026 : contrairement à l'ancien endpoint, celui-
+        ci EXIGE un corps JSON avec un champ "version" (entier) — un appel
+        sans corps renvoie 400 Bad Request. `version` doit être le numéro de
+        version renvoyé par create-agent/update-agent juste avant (le
+        brouillon qu'on vient de créer/modifier), pas un numéro arbitraire.
         """
-        response = self._client.post(f"/publish-agent-version/{agent_id}")
+        response = self._client.post(f"/publish-agent-version/{agent_id}", json={"version": version})
         response.raise_for_status()
         # Certaines réponses de succès de cet endpoint arrivent sans corps
         # (ou avec un corps non-JSON) — on ne bloque pas là-dessus, la
@@ -606,18 +612,18 @@ class RetellProvider(VoiceProvider):
 
         if existing_agent_id and existing_llm_id:
             self.update_llm(existing_llm_id, general_prompt=prompt, model=model, tools=tools, knowledge_base_id=knowledge_base_id)
-            self.update_agent(
+            updated_agent = self.update_agent(
                 existing_agent_id, voice_id=voice_id, language=_language_code(language),
                 webhook_url=webhook_url, llm_id=existing_llm_id,
             )
-            self.publish_agent(existing_agent_id)
+            self.publish_agent(existing_agent_id, updated_agent.get("version", 0))
             return {"agent_id": existing_agent_id, "llm_id": existing_llm_id}
 
         llm = self.create_llm(general_prompt=prompt, model=model, tools=tools, knowledge_base_id=knowledge_base_id)
         agent = self.create_retell_agent(
             name=name, llm_id=llm["llm_id"], voice_id=voice_id, language=_language_code(language), webhook_url=webhook_url
         )
-        self.publish_agent(agent["agent_id"])
+        self.publish_agent(agent["agent_id"], agent.get("version", 0))
         return {"agent_id": agent["agent_id"], "llm_id": llm["llm_id"]}
 
     def create_web_call(self, agent_id: str | None = None) -> dict:

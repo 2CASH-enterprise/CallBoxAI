@@ -38,7 +38,7 @@ ACTIVATION_PAYLOAD = {
     "transfert": {"numero": "+33601020304", "plages": [{"jour": 0, "debut": "09:00", "fin": "18:00"}]},
     "url_bob": "https://agenc-ai.com/bob/api/v1/voix",
     "plafond_minutes_mois": 300,
-    "voix": "fr_marie_neutral",
+    "voix": "cartesia-Emma",
 }
 
 
